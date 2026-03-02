@@ -1,0 +1,130 @@
+# Mapas de Probabilidad de Color
+
+Este directorio contiene un ejemplo que usa PyTorch, NumPy y OpenCV
+para crear mapas de probabilidad de color. El flujo de trabajo
+completo permite capturar imágenes, entrenar histogramas de color
+basados en máscaras de segmentación, visualizar dichos histogramas y
+aplicar los mapas de probabilidad resultantes para inferir qué píxeles
+corresponden al objeto de interés.
+
+## Requisitos y Preparación del Entorno
+
+En `micromamba` (o `conda`), puede preparar el entorno de la
+siguiente manera:
+
+```bash
+micromamba create -n cpm python=3.12
+micromamba activate cpm
+
+```
+
+Luego, visite [pytorch.org](https://pytorch.org/) y seleccione la configuración que más convenga. Por ejemplo, si tiene aceleración por GPU con CUDA:
+
+```bash
+pip3 install torch torchvision torchaudio --index-url [https://download.pytorch.org/whl/cu126](https://download.pytorch.org/whl/cu126)
+
+```
+
+Y si usa solo CPU:
+
+```bash
+pip3 install torch torchvision torchaudio --index-url [https://download.pytorch.org/whl/cpu](https://download.pytorch.org/whl/cpu)
+
+```
+
+Además, para usar la cámara y mostrar las imágenes, instalamos OpenCV:
+
+```bash
+micromamba install opencv
+
+```
+
+---
+
+## Flujo de Uso
+
+El sistema consta de cuatro programas principales diseñados para
+usarse en orden:
+
+### 1. Captura (`capture.py`)
+
+Utilizado para capturar las imágenes desde la cámara web que serán
+usadas para el entrenamiento. Las imágenes se guardan presionando
+`ESPACIO` o `ENTER`. Para salir, presiona `q` o `x`.
+
+**Uso:**
+
+```bash
+python capture.py [-h] [-i IMAGENAME] [-d IMAGEDIR]
+
+```
+
+* `-i`, `--imagename`: Prefijo del nombre del archivo de imagen (por defecto: `img`).
+* `-d`, `--imagedir`: Directorio donde se guardarán las imágenes (por defecto: `./img`).
+
+### 2. Etiquetado (Manual)
+
+Antes de entrenar, es necesario crear máscaras para las imágenes
+capturadas. Se requiere una máscara de 8 bits (escala de grises) por
+cada imagen, donde:
+
+* **Blanco (cercano a 255):** Píxeles que pertenecen al objeto.
+* **Negro (cercano a 0):** Píxeles que son "no-objeto" (fondo).
+* **Gris (aprox. 128):** Píxeles ambiguos que el algoritmo ignorará.
+
+### 3. Entrenamiento (`train.py`)
+
+Lee las imágenes y sus respectivas máscaras para crear los histogramas
+de color 3D tanto del objeto como del fondo ("no-objeto"),
+guardándolos en un archivo tensorial de PyTorch.
+
+**Uso:**
+
+```bash
+python train.py [-h] [-d IMAGEDIR] [-m MASKDIR] [-i IMAGENAME] [-n MASKNAME] [-t OBJECT_THRESHOLD] [-o NOT_OBJECT_THRESHOLD] [-b BINS] [-f HISTOGRAMS_FILE]
+
+```
+
+* `-d`, `--imagedir`: Directorio de imágenes capturadas (por defecto: `./img`).
+* `-m`, `--maskdir`: Directorio de máscaras (por defecto: `./masks`).
+* `-i`, `--imagename`: Prefijo de la imagen (por defecto: `img`).
+* `-n`, `--maskname`: Prefijo de la máscara (por defecto: `mask`).
+* `-t`, `--object_threshold`: Umbral para considerar un píxel como objeto (por defecto: 229).
+* `-o`, `--not_object_threshold`: Umbral para considerar un píxel como fondo (por defecto: 25).
+* `-b`, `--bins`: Número de subdivisiones (bins) para el histograma 3D (por defecto: 32).
+* `-f`, `--histograms_file`: Archivo de salida (por defecto: `histograms.pt`).
+
+### 4. Visualización (`showhistograms.py`)
+
+Permite visualizar en un gráfico 3D interactivo (usando Matplotlib)
+los histogramas de color generados en el paso de entrenamiento.
+
+**Uso:**
+
+```bash
+python showhistograms.py [-h] [-f HISTOGRAMS] [-t THRESHOLD] [-o] [-n]
+
+```
+
+* `-f`, `--histograms`: Archivo de histogramas a cargar (por defecto: `histograms.pt`).
+* `-t`, `--threshold`: Umbral de visualización como fracción del valor máximo para filtrar ruido (por defecto: `0.1`).
+* `-o`, `--object`: Bandera para mostrar el histograma del objeto.
+* `-n`, `--not_object`: Bandera para mostrar el histograma del "no-objeto" (fondo).
+
+### 5. Inferencia (`cpm.py`)
+
+Utiliza el archivo de histogramas entrenado para inferir qué píxeles
+de una imagen nueva o del flujo de video en vivo corresponden al
+objeto basándose en su probabilidad de color.
+
+**Uso:**
+
+```bash
+python cpm.py [-h] [-f HISTOGRAMS] [-p PRIOR] [images ...]
+
+```
+
+* `-f`, `--histograms`: Archivo de histogramas (por defecto: `histograms.pt`).
+* `-p`, `--prior`: Probabilidad a-priori de que un píxel sea un objeto (por defecto: `0.5`).
+* `images`: (Opcional) Rutas a archivos de imagen específicos. Si no se proveen imágenes, el script iniciará la captura en vivo desde la cámara web.
+
