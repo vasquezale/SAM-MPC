@@ -29,6 +29,10 @@ while True:
     # Capture frame from webcam
     ret, frame = cap.read()
 
+    if not ret:
+        print("Error: no se pudo acceder a la cámara")
+        break
+
     # Display the frame
     cv2.imshow("Webcam Capture", frame)
 
