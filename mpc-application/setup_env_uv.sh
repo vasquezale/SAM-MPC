@@ -51,7 +51,7 @@ verify_module "segment_anything" "Segment Anything"
 verify_module "PIL" "Pillow"
 
 echo "--------------------------------------------------------"
-echo "🚀 Entorno configurado correctamente."
+echo " Entorno configurado correctamente."
 echo "Para activarlo usa: source .venv/bin/activate"
 echo "O simplemente ejecuta scripts con: uv run <script.py>"
 echo "--------------------------------------------------------"
