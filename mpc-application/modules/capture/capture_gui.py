@@ -36,7 +36,7 @@ try:
         QCheckBox, QStatusBar, QGroupBox, QSizePolicy, QFrame,
         QMessageBox, QProgressBar, QSplitter, QScrollArea
     )
-    from PyQt5.QtCore import Qt, QThread, pyqtSignal, QTimer, QPoint, QRect
+    from PyQt5.QtCore import Qt, QThread, pyqtSignal, QTimer, QPoint, QRect, QObject
     from PyQt5.QtGui import (
         QPixmap, QImage, QColor, QPainter, QPen, QBrush,
         QFont, QFontDatabase, QPalette, QCursor, QIcon
@@ -250,7 +250,7 @@ class SAMService:
 # ══════════════════════════════════════════════════════════════════════════════
 #  LOGIC — CAMERA SERVICE (SOLID: SRP)
 # ══════════════════════════════════════════════════════════════════════════════
-class CameraService(QWidget):
+class CameraService(QObject):
     """Servicio para gestión de cámara web y captura de frames."""
     frame_ready = pyqtSignal(np.ndarray)
     error_occurred = pyqtSignal(str)
