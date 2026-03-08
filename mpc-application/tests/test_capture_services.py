@@ -89,5 +89,29 @@ class TestImageCanvasLogic(unittest.TestCase):
             self.assertTrue(0 <= ix <= 1000)
             self.assertTrue(0 <= iy <= 1000)
 
+class TestExportLogic(unittest.TestCase):
+    def test_apply_ignore_value_128(self):
+        """Verifica que el valor 128 se aplica correctamente a la máscara."""
+        # Crear máscara SAM falsa (100x100 bool)
+        sam_mask = np.zeros((100, 100), dtype=bool)
+        sam_mask[10:20, 10:20] = True # Objeto (255)
+        
+        # Convertir a uint8 (0, 255)
+        final_mask = (sam_mask * 255).astype(np.uint8)
+        
+        # Simular ignore_box: x1, y1, x2, y2
+        ignore_box = (50, 50, 80, 80)
+        
+        # Aplicar lógica de ignorar
+        x1, y1, x2, y2 = ignore_box
+        final_mask[y1:y2, x1:x2] = 128
+        
+        # Verificar valores
+        self.assertEqual(final_mask[15, 15], 255) # Objeto sigue ahí
+        self.assertEqual(final_mask[0, 0], 0)     # Fondo sigue ahí
+        self.assertEqual(final_mask[60, 60], 128) # Zona ignorada aplicada
+        self.assertEqual(final_mask[79, 79], 128) # Límite inclusivo
+        self.assertEqual(final_mask[80, 80], 0)   # Fuera del límite
+
 if __name__ == '__main__':
     unittest.main()

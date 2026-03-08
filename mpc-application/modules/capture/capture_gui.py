@@ -7,7 +7,7 @@
 ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝    ╚══════╝╚══════╝ ╚═════╝
 
 SAM Film Noir — Segment Anything, cinematically.
-# Version_1.4
+# Version_1.5
 # Author: Fabian (code-assisted by Gemini)
 
 INSTALACIÓN:
@@ -327,7 +327,8 @@ class ImageCanvas(QLabel):
         self._points_pos: list[tuple[int,int]]    = []    # coords imagen
         self._points_neg: list[tuple[int,int]]    = []
         self._box: tuple[int,int,int,int] | None  = None  # imagen coords
-        self._mode: str = "point"   # "point" | "box" | "negpoint"
+        self._ignore_box: tuple[int,int,int,int] | None = None
+        self._mode: str = "point"   # "point" | "box" | "negpoint" | "ignore"
         self._drawing_box: bool = False
         self._box_start: QPoint | None = None
         self._box_end:   QPoint | None = None
@@ -360,6 +361,7 @@ class ImageCanvas(QLabel):
         self._points_pos = []
         self._points_neg = []
         self._box = None
+        self._ignore_box = None
         self._mask = None
         self._update_display()
 
@@ -453,6 +455,17 @@ class ImageCanvas(QLabel):
             painter.setBrush(Qt.NoBrush)
             painter.drawRect(rect)
 
+        if self._ignore_box is not None:
+            bx1, by1, bx2, by2 = self._ignore_box
+            wp1 = self._image_to_widget(bx1, by1)
+            wp2 = self._image_to_widget(bx2, by2)
+            r = self._img_rect()
+            rect = QRect(wp1.x()-r.x(), wp1.y()-r.y(), wp2.x()-wp1.x(), wp2.y()-wp1.y())
+            pen = QPen(QColor(128, 128, 128), 2, Qt.DashLine)
+            painter.setPen(pen)
+            painter.setBrush(QBrush(QColor(128, 128, 128, 40)))
+            painter.drawRect(rect)
+
         painter.end()
         self.setPixmap(scaled)
 
@@ -479,7 +492,7 @@ class ImageCanvas(QLabel):
         if coords is None: return
         ix, iy = coords
 
-        if self._mode == "box":
+        if self._mode in ["box", "ignore"]:
             self._drawing_box = True
             self._box_start   = e.pos()
             self._box_end     = e.pos()
@@ -506,9 +519,12 @@ class ImageCanvas(QLabel):
                 x1,y1 = min(s[0],end[0]), min(s[1],end[1])
                 x2,y2 = max(s[0],end[0]), max(s[1],end[1])
                 if abs(x2-x1)>10 and abs(y2-y1)>10:
-                    self._box = (x1,y1,x2,y2)
+                    if self._mode == "box":
+                        self._box = (x1,y1,x2,y2)
+                        self.boxDrawn.emit(x1,y1,x2,y2)
+                    else: # ignore
+                        self._ignore_box = (x1,y1,x2,y2)
                     self._update_display()
-                    self.boxDrawn.emit(x1,y1,x2,y2)
 
     def _draw_temp_box(self):
         """Dibuja el box mientras el usuario lo arrastra."""
@@ -684,6 +700,7 @@ class SAMFilmApp(QMainWindow):
             "➕  Punto positivo",
             "➖  Punto negativo",
             "▭   Bounding box",
+            "✖   Área a ignorar (128)",
         ])
         self.combo_mode.currentIndexChanged.connect(self._on_mode_changed)
         gmo_lay.addWidget(self.combo_mode)
@@ -872,7 +889,7 @@ class SAMFilmApp(QMainWindow):
 
     # ── modos ─────────────────────────────────────────────────────────────────
     def _on_mode_changed(self, idx: int):
-        modes = ["point", "negpoint", "box"]
+        modes = ["point", "negpoint", "box", "ignore"]
         self.canvas.set_mode(modes[idx])
 
     # ── callbacks de interacción ──────────────────────────────────────────────
@@ -941,10 +958,21 @@ class SAMFilmApp(QMainWindow):
         if mask is None:
             QMessageBox.information(self, "Sin máscara", "Primero genera una máscara.")
             return
+        
         path, _ = QFileDialog.getSaveFileName(self, "Guardar máscara", "mascara.png", "PNG (*.png)")
         if path:
-            mask_img = Image.fromarray((mask * 255).astype(np.uint8))
+            # Convertir máscara de SAM (bool) a uint8 (0, 255)
+            final_mask = (mask * 255).astype(np.uint8)
+            
+            # Aplicar área a ignorar (valor 128) si existe
+            ibox = self.canvas._ignore_box
+            if ibox is not None:
+                x1, y1, x2, y2 = ibox
+                final_mask[y1:y2, x1:x2] = 128
+                
+            mask_img = Image.fromarray(final_mask)
             mask_img.save(path)
+            self.statusBar().showMessage(f"Máscara exportada (con valor 128 si aplica): {path}")
 
     # ── opciones de visualización ─────────────────────────────────────────────
     def _on_vis_changed(self):
