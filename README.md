@@ -10,34 +10,60 @@ corresponden al objeto de interés.
 
 ## Requisitos y Preparación del Entorno
 
-En `micromamba` (o `conda`), puede preparar el entorno de la
-siguiente manera:
+Este proyecto utiliza **[uv](https://astral.sh/uv/)** para una gestión de dependencias rápida y eficiente. Para configurar el entorno, siga estos pasos:
+
+### 1. Configuración del Entorno Virtual
+Ejecute el script de configuración para crear el entorno virtual e instalar las dependencias necesarias:
 
 ```bash
-micromamba create -n cpm python=3.12
-micromamba activate cpm
-
+chmod +x setup_env_uv.sh
+./setup_env_uv.sh
 ```
 
-Luego, visite [pytorch.org](https://pytorch.org/) y seleccione la configuración que más convenga. Por ejemplo, si tiene aceleración por GPU con CUDA:
+Este script instalará automáticamente `PyTorch`, `OpenCV`, `PyQt5`, `Segment Anything` y otras dependencias listadas en `requirements.txt`.
+
+### 2. Descarga del Modelo SAM
+Para utilizar las funciones de segmentación asistida (SAM), es necesario descargar el modelo pre-entrenado:
 
 ```bash
-pip3 install torch torchvision torchaudio --index-url [https://download.pytorch.org/whl/cu126](https://download.pytorch.org/whl/cu126)
-
+chmod +x download_sam.sh
+./download_sam.sh
 ```
 
-Y si usa solo CPU:
+El modelo se guardará en la carpeta `models/`.
+
+### 3. Activación del Entorno
+Una vez configurado, puede activar el entorno virtual:
 
 ```bash
-pip3 install torch torchvision torchaudio --index-url [https://download.pytorch.org/whl/cpu](https://download.pytorch.org/whl/cpu)
-
+source .venv/bin/activate
 ```
 
-Además, para usar la cámara y mostrar las imágenes, instalamos OpenCV:
+O simplemente ejecutar los scripts anteponiendo `uv run`:
 
 ```bash
-micromamba install opencv
+uv run train.py ...
+```
 
+## Estructura del Proyecto
+
+La aplicación está organizada siguiendo principios **SOLID** para permitir la reutilización de componentes entre los diferentes módulos del pipeline:
+
+```text
+mpc-application/
+├── modules/
+│   ├── common/             # Lógica compartida por múltiples aplicaciones
+│   │   └── camera_service.py  # Gestión de OpenCV y VideoCapture
+│   ├── capture/            # Aplicación de adquisición y segmentación
+│   │   ├── capture_gui.py     # Interfaz gráfica (PyQt5)
+│   │   └── sam_wrapper.py     # Servicio de inferencia Segment Anything
+│   ├── train/              # Lógica de entrenamiento (GMM, Histogramas)
+│   └── view/               # Visualización de resultados
+├── tests/                  # Pruebas unitarias (pytest)
+├── models/                 # Checkpoints de modelos (SAM)
+├── download_sam.sh         # Script de automatización de descarga
+├── setup_env_uv.sh         # Script de configuración de entorno
+└── requirements.txt        # Dependencias del proyecto
 ```
 
 ---
