@@ -5,8 +5,8 @@ import os
 import numpy as np
 
 # Default parameters
-DEFAULT_IMAGE_DIR = "./img"
-DEFAULT_MASK_DIR = "./masks"
+DEFAULT_IMAGE_DIR = "./data"
+DEFAULT_MASK_DIR = "./data"
 DEFAULT_IMAGE_NAME = "img"
 DEFAULT_MASK_NAME = "mask"
 DEFAULT_OBJECT_THRESHOLD = int(0.9 * 255)
