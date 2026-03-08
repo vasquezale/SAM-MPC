@@ -431,6 +431,13 @@ if QT_AVAILABLE:
             self._points.clear()
             self._update_display()
 
+        def set_image_array(self, img_rgb):
+            """Set image from a numpy RGB array."""
+            self._original_image = img_rgb
+            self._mask = None
+            self._points.clear()
+            self._update_display()
+
         def set_mask(self, mask):
             """Set boolean mask and refresh."""
             self._mask = mask
@@ -622,6 +629,10 @@ if QT_AVAILABLE:
             self._model_path = model_path
             self._saver = MaskSaver(data_dir, border_px)
 
+            self._cap = None
+            self._timer = None
+            self._frozen = False
+
             self._build_ui()
             self.setStyleSheet(STYLESHEET)
             self._check_sam()
@@ -682,6 +693,13 @@ if QT_AVAILABLE:
 
             grp_i = QGroupBox("IMAGEN")
             gi = QVBoxLayout(grp_i)
+            self.btn_cam = QPushButton(
+                "[ INICIAR CAMARA ]",
+            )
+            self.btn_cam.clicked.connect(
+                self._toggle_camera,
+            )
+            gi.addWidget(self.btn_cam)
             self.btn_open = QPushButton(
                 "[ ABRIR IMAGEN ]",
             )
@@ -701,9 +719,10 @@ if QT_AVAILABLE:
             grp_h = QGroupBox("CONTROLES")
             gh = QVBoxLayout(grp_h)
             lbl_help = QLabel(
+                "SPACE: capturar frame\n"
                 "Click: punto positivo\n"
-                "ENTER/SPACE: guardar\n"
-                "ESC: descartar\n"
+                "ENTER: guardar\n"
+                "ESC: descartar / volver\n"
                 "Q / X: salir",
             )
             lbl_help.setStyleSheet(
@@ -893,6 +912,89 @@ if QT_AVAILABLE:
                 and self.canvas.image is not None,
             )
 
+        def _toggle_camera(self):
+            """Start or stop the webcam feed."""
+            if self._cap is not None:
+                self._stop_camera()
+            else:
+                self._start_camera()
+
+        def _start_camera(self):
+            """Open webcam and start live feed."""
+            self._cap = cv2.VideoCapture(0)
+            if not self._cap.isOpened():
+                QMessageBox.critical(
+                    self, "Error",
+                    "No se pudo abrir la camara.",
+                )
+                self._cap = None
+                return
+            self._frozen = False
+            self._timer = QTimer(self)
+            self._timer.timeout.connect(
+                self._update_frame,
+            )
+            self._timer.start(33)  # ~30 fps
+            self.btn_cam.setText("[ DETENER CAMARA ]")
+            self.btn_open.setEnabled(False)
+            self.statusBar().showMessage(
+                "Camara activa. SPACE para capturar.",
+            )
+            self._update_seg_btn()
+
+        def _stop_camera(self):
+            """Release webcam and stop timer."""
+            if self._timer is not None:
+                self._timer.stop()
+                self._timer = None
+            if self._cap is not None:
+                self._cap.release()
+                self._cap = None
+            self._frozen = False
+            self.btn_cam.setText("[ INICIAR CAMARA ]")
+            self.btn_open.setEnabled(True)
+            self.statusBar().showMessage(
+                "Camara detenida.",
+            )
+
+        def _update_frame(self):
+            """Read one frame from webcam into canvas."""
+            if self._frozen or self._cap is None:
+                return
+            ret, frame = self._cap.read()
+            if not ret:
+                return
+            rgb = cv2.cvtColor(
+                frame, cv2.COLOR_BGR2RGB,
+            )
+            self.canvas._original_image = rgb
+            self.canvas._mask = None
+            self.canvas._points.clear()
+            self.canvas._update_display()
+
+        def _freeze_frame(self):
+            """Freeze the current frame for annotation."""
+            if self._cap is None:
+                return
+            if self.canvas.image is None:
+                return
+            self._frozen = True
+            self.statusBar().showMessage(
+                "Frame congelado. "
+                "Click para anotar, ENTER guarda, "
+                "ESC descarta.",
+            )
+            self._update_seg_btn()
+
+        def _unfreeze(self):
+            """Return to live camera feed."""
+            self._frozen = False
+            self.canvas.clear_prompts()
+            self.statusBar().showMessage(
+                "Camara activa. SPACE para capturar.",
+            )
+            self._update_seg_btn()
+
         def _on_point_added(self, x, y):
             """Handle a new positive point."""
             self.statusBar().showMessage(
@@ -976,6 +1078,8 @@ if QT_AVAILABLE:
                 self.statusBar().showMessage(
                     f"Guardado: {base}",
                 )
+                if self._cap is not None:
+                    self._unfreeze()
             except AssertionError as exc:
                 self.statusBar().showMessage(
                     f"Validacion fallo: {exc}",
@@ -984,14 +1088,24 @@ if QT_AVAILABLE:
         def keyPressEvent(self, event):
             """Handle keyboard shortcuts."""
             key = event.key()
-            if key in (
-                Qt.Key_Return, Qt.Key_Enter,
-                Qt.Key_Space,
-            ):
+            cam_active = self._cap is not None
+
+            if key == Qt.Key_Space:
+                if cam_active and not self._frozen:
+                    self._freeze_frame()
+                elif self._frozen:
+                    self._save_pair()
+                else:
+                    self._save_pair()
+            elif key in (Qt.Key_Return, Qt.Key_Enter):
                 self._save_pair()
             elif key == Qt.Key_Escape:
-                self._clear_prompts()
+                if cam_active and self._frozen:
+                    self._unfreeze()
+                else:
+                    self._clear_prompts()
             elif key in (Qt.Key_Q, Qt.Key_X):
+                self._stop_camera()
                 self.close()
             else:
                 super().keyPressEvent(event)
@@ -1014,6 +1128,11 @@ if QT_AVAILABLE:
                  '.bmp', '.tiff', '.webp'),
             ):
                 self._load_image(path)
+
+        def closeEvent(self, event):
+            """Release camera on window close."""
+            self._stop_camera()
+            super().closeEvent(event)
 
 
 # ═══════════════════════════════════════════════════════════════
