@@ -6,6 +6,7 @@ user clicks emitting ``point_added(x, y)`` in image coords.
 Only positive-point mode — no bounding box, no negative points.
 """
 
+from __future__ import annotations
 import numpy as np
 import cv2
 

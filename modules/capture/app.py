@@ -7,6 +7,7 @@ Contains no inference, saving, or camera logic itself —
 only UI construction and signal routing.
 """
 
+from __future__ import annotations
 import os
 from pathlib import Path
 

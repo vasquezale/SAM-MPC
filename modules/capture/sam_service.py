@@ -5,6 +5,7 @@
 ``SAMWorker`` wraps it in a ``QThread`` for non-blocking UI.
 """
 
+from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
@@ -174,4 +175,3 @@ class SAMWorker(QThread):
             self.mask_ready.emit(mask, score)
         except Exception as exc:  # pylint: disable=broad-except
             self.error_occurred.emit(str(exc))
-            
