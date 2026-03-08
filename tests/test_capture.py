@@ -1,230 +1,302 @@
-# [MODULO: tests/test_capture.py | v1.0]
-"""Pytest suite for capture.py — no camera or SAM model required.
+# [MODULO: tests/test_capture.py | v2.0]
+"""Pytest suite for the capture module.
 
-All tests use synthetic numpy images and masks.
+No real camera or SAM model required — all external
+dependencies are mocked.
 """
 
 import os
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import (
+    MagicMock, patch, PropertyMock,
+)
 
 import cv2
 import numpy as np
 import pytest
 
-# We test MaskSaver directly; it encapsulates all testable
-# logic (border generation, atomic write, counter, validation).
-from capture import MaskSaver
+# ── import under test (no Qt / SAM needed) ─────────────
+from modules.capture.mask_saver import MaskSaver
 
 
-# ── fixtures ───────────────────────────────────────────────────
-
-@pytest.fixture()
-def data_dir(tmp_path: Path) -> Path:
-    """Return a temporary data root directory."""
-    return tmp_path / "data"
-
+# ═══════════════════════════════════════════════════════════
+#  FIXTURES
+# ═══════════════════════════════════════════════════════════
 
 @pytest.fixture()
-def saver(data_dir: Path) -> MaskSaver:
-    """Return a MaskSaver pointed at *data_dir*."""
-    return MaskSaver(str(data_dir), border_px=5)
+def tmp_data(tmp_path):
+    """Provide a temporary data directory."""
+    return str(tmp_path / "data")
 
 
-def _circle_mask(
-    height: int = 100,
-    width: int = 100,
-    radius: int = 30,
-) -> np.ndarray:
-    """Create a boolean mask with a centered circle."""
-    yy, xx = np.ogrid[:height, :width]
-    cy, cx = height // 2, width // 2
-    dist = (xx - cx) ** 2 + (yy - cy) ** 2
-    return dist <= radius ** 2
+@pytest.fixture()
+def saver(tmp_data):
+    """MaskSaver with default border."""
+    return MaskSaver(tmp_data, border_px=5)
 
 
-def _synthetic_image(
-    height: int = 100,
-    width: int = 100,
-) -> np.ndarray:
-    """Return a random RGB uint8 image."""
+@pytest.fixture()
+def synthetic_mask():
+    """100x100 boolean circular mask."""
+    mask = np.zeros((100, 100), dtype=bool)
+    yy, xx = np.ogrid[:100, :100]
+    circle = ((xx - 50) ** 2 + (yy - 50) ** 2) <= 900
+    mask[circle] = True
+    return mask
+
+
+@pytest.fixture()
+def synthetic_image():
+    """100x100 RGB uint8 image."""
     rng = np.random.default_rng(42)
     return rng.integers(
-        0, 256, (height, width, 3), dtype=np.uint8,
+        0, 256, (100, 100, 3), dtype=np.uint8,
     )
 
 
-# ── tests ──────────────────────────────────────────────────────
+# ═══════════════════════════════════════════════════════════
+#  MaskSaver — directory creation
+# ═══════════════════════════════════════════════════════════
 
-class TestDirectoriosCreados:
-    """Verify that MaskSaver creates required directories."""
-
-    def test_images_dir_exists(
-        self, data_dir: Path, saver: MaskSaver,
-    ) -> None:
-        """images/ must be created automatically."""
-        # saver fixture already triggers __init__
-        assert (data_dir / "images").is_dir()
-
-    def test_masks_dir_exists(
-        self, data_dir: Path, saver: MaskSaver,
-    ) -> None:
-        """masks/ must be created automatically."""
-        assert (data_dir / "masks").is_dir()
+def test_directorios_creados(tmp_data):
+    """MaskSaver creates images/ and masks/ dirs."""
+    MaskSaver(tmp_data, border_px=5)
+    assert os.path.isdir(
+        os.path.join(tmp_data, "images"),
+    )
+    assert os.path.isdir(
+        os.path.join(tmp_data, "masks"),
+    )
 
 
-class TestMascaraFormatoCorrecto:
-    """Verify saved mask properties."""
+# ═══════════════════════════════════════════════════════════
+#  MaskSaver — mask format
+# ═══════════════════════════════════════════════════════════
 
-    def test_dtype_y_ndim(self, saver: MaskSaver) -> None:
-        """Saved mask must be 2-D uint8."""
-        binary = _circle_mask()
-        tri = saver.build_trivalue_mask(binary)
-        assert tri.ndim == 2
-        assert tri.dtype == np.uint8
+def test_mascara_formato_correcto(
+    saver, synthetic_image, synthetic_mask,
+):
+    """Saved mask is 2-D uint8 with values in {0, 128, 255}."""
+    import cv2  # pylint: disable=import-outside-toplevel
 
-    def test_only_valid_values(
-        self, saver: MaskSaver,
-    ) -> None:
-        """Mask must contain only {0, 128, 255}."""
-        binary = _circle_mask()
-        tri = saver.build_trivalue_mask(binary)
-        unique = set(np.unique(tri).tolist())
-        assert unique.issubset({0, 128, 255})
+    saver.save(synthetic_image, synthetic_mask)
+
+    mask_path = (
+        Path(saver._data_dir)
+        / "masks" / "img_000.png"
+    )
+    loaded = cv2.imread(
+        str(mask_path), cv2.IMREAD_GRAYSCALE,
+    )
+    assert loaded is not None
+    assert loaded.ndim == 2
+    assert loaded.dtype == np.uint8
+    unique = set(np.unique(loaded).tolist())
+    assert unique.issubset({0, 128, 255})
 
 
-class TestBorde128Generado:
-    """Verify the border zone with value 128."""
+# ═══════════════════════════════════════════════════════════
+#  MaskSaver — border 128 generation
+# ═══════════════════════════════════════════════════════════
 
-    def test_border_zone_exists(
-        self, saver: MaskSaver,
-    ) -> None:
-        """A circular object must produce a 128 zone."""
-        binary = _circle_mask(200, 200, 50)
-        tri = saver.build_trivalue_mask(binary)
-        assert 128 in tri, (
-            "Border zone (128) not found in tri-value mask"
+def test_borde_128_generado(saver, synthetic_mask):
+    """Circular object produces border zone (value 128)."""
+    tri = saver.build_trivalue_mask(synthetic_mask)
+    assert 128 in tri, (
+        "Border value 128 not found in tri-value mask"
+    )
+    assert 0 in tri
+    assert 255 in tri
+
+
+# ═══════════════════════════════════════════════════════════
+#  MaskSaver — sequential counter
+# ═══════════════════════════════════════════════════════════
+
+def test_contador_secuencial(
+    tmp_data, synthetic_image, synthetic_mask,
+):
+    """With img_000 and img_001 existing, next is 2."""
+    saver = MaskSaver(tmp_data, border_px=5)
+    saver.save(synthetic_image, synthetic_mask)
+    saver.save(synthetic_image, synthetic_mask)
+
+    saver2 = MaskSaver(tmp_data, border_px=5)
+    assert saver2.next_number == 2
+
+
+# ═══════════════════════════════════════════════════════════
+#  MaskSaver — atomic write
+# ═══════════════════════════════════════════════════════════
+
+def test_atomic_write(
+    saver, synthetic_image, synthetic_mask,
+):
+    """No .tmp.png files remain after successful save."""
+    saver.save(synthetic_image, synthetic_mask)
+
+    img_dir = Path(saver._data_dir) / "images"
+    mask_dir = Path(saver._data_dir) / "masks"
+
+    tmp_files = (
+        list(img_dir.glob("*.tmp.png"))
+        + list(mask_dir.glob("*.tmp.png"))
+    )
+    assert len(tmp_files) == 0, (
+        f"Leftover tmp files: {tmp_files}"
+    )
+
+
+# ═══════════════════════════════════════════════════════════
+#  MaskSaver — validate_mask called
+# ═══════════════════════════════════════════════════════════
+
+def test_validate_mask_llamada(
+    saver, synthetic_image,
+):
+    """If validate_mask raises, no files are saved."""
+    bad_mask = np.ones((100, 100), dtype=bool)
+
+    with patch(
+        "modules.capture.mask_saver.validate_mask",
+        side_effect=AssertionError("bad mask"),
+    ):
+        with pytest.raises(AssertionError):
+            saver.save(synthetic_image, bad_mask)
+
+    img_dir = Path(saver._data_dir) / "images"
+    mask_dir = Path(saver._data_dir) / "masks"
+
+    saved = (
+        list(img_dir.glob("img_*.png"))
+        + list(mask_dir.glob("img_*.png"))
+    )
+    assert len(saved) == 0, (
+        "Files saved despite validation failure"
+    )
+
+
+# ═══════════════════════════════════════════════════════════
+#  SAMService — arch detection
+# ═══════════════════════════════════════════════════════════
+
+def test_sam_service_deteccion_vit_h():
+    """File 'sam_vit_h_4b8939.pth' -> mtype == 'vit_h'."""
+    with patch(
+        "modules.capture.sam_service.sam_model_registry",
+    ) as mock_reg, patch(
+        "modules.capture.sam_service.SamPredictor",
+    ):
+        mock_sam = MagicMock()
+        mock_reg.__getitem__ = MagicMock(
+            return_value=MagicMock(return_value=mock_sam),
         )
-
-    def test_border_between_object_and_background(
-        self, saver: MaskSaver,
-    ) -> None:
-        """128 zone must lie between 255 and 0 regions."""
-        binary = _circle_mask(200, 200, 50)
-        tri = saver.build_trivalue_mask(binary)
-
-        assert 255 in tri, "No object zone (255) found"
-        assert 0 in tri, "No background zone (0) found"
-
-        # 128 pixels should border both 255 and 0 pixels
-        border_coords = np.argwhere(tri == 128)
-        assert len(border_coords) > 0
-
-
-class TestContadorSecuencial:
-    """Verify that next_number follows existing files."""
-
-    def test_empty_directory(
-        self, data_dir: Path,
-    ) -> None:
-        """Counter starts at 0 for empty directory."""
-        saver = MaskSaver(str(data_dir))
-        assert saver.next_number == 0
-
-    def test_existing_files(
-        self, data_dir: Path,
-    ) -> None:
-        """Counter must be max(existing) + 1."""
-        images_dir = data_dir / "images"
-        images_dir.mkdir(parents=True, exist_ok=True)
-        (data_dir / "masks").mkdir(
-            parents=True, exist_ok=True,
+        from modules.capture.sam_service import (
+            SAMService,
         )
-
-        # Create dummy files img_000.png and img_001.png
-        dummy = np.zeros((10, 10), dtype=np.uint8)
-        for num in (0, 1):
-            path = images_dir / f"img_{num:03d}.png"
-            cv2.imwrite(str(path), dummy)
-
-        saver = MaskSaver(str(data_dir))
-        assert saver.next_number == 2
-
-
-class TestAtomicWrite:
-    """Verify no .tmp.png files remain after save."""
-
-    def test_no_tmp_files_after_save(
-        self, data_dir: Path, saver: MaskSaver,
-    ) -> None:
-        """Temporary files must be renamed on success."""
-        image = _synthetic_image()
-        binary = _circle_mask()
-        saver.save(image, binary)
-
-        images_dir = data_dir / "images"
-        masks_dir = data_dir / "masks"
-
-        tmp_files = (
-            list(images_dir.glob("*.tmp.png"))
-            + list(masks_dir.glob("*.tmp.png"))
+        svc = SAMService(
+            "sam_vit_h_4b8939.pth", device="cpu",
         )
-        assert len(tmp_files) == 0, (
-            f"Temp files remain: {tmp_files}"
+        assert svc.model_type == "vit_h"
+
+
+def test_sam_service_deteccion_vit_b():
+    """File 'sam_vit_b_01ec64.pth' -> mtype == 'vit_b'."""
+    with patch(
+        "modules.capture.sam_service.sam_model_registry",
+    ) as mock_reg, patch(
+        "modules.capture.sam_service.SamPredictor",
+    ):
+        mock_sam = MagicMock()
+        mock_reg.__getitem__ = MagicMock(
+            return_value=MagicMock(return_value=mock_sam),
         )
-
-    def test_final_files_exist(
-        self, data_dir: Path, saver: MaskSaver,
-    ) -> None:
-        """Final .png files must exist after save."""
-        image = _synthetic_image()
-        binary = _circle_mask()
-        saver.save(image, binary)
-
-        img_file = data_dir / "images" / "img_000.png"
-        mask_file = data_dir / "masks" / "img_000.png"
-        assert img_file.exists()
-        assert mask_file.exists()
+        from modules.capture.sam_service import (
+            SAMService,
+        )
+        svc = SAMService(
+            "sam_vit_b_01ec64.pth", device="cpu",
+        )
+        assert svc.model_type == "vit_b"
 
 
-class TestValidateMaskLlamada:
-    """Verify validate_mask is called before writing."""
+# ═══════════════════════════════════════════════════════════
+#  CameraService — start / stop with mock
+# ═══════════════════════════════════════════════════════════
 
-    def test_validate_called(
-        self, data_dir: Path, saver: MaskSaver,
-    ) -> None:
-        """validate_mask must be invoked during save."""
-        image = _synthetic_image()
-        binary = _circle_mask()
+def test_camera_service_inicio():
+    """cam.start() -> cam.is_active == True."""
+    with patch(
+        "modules.capture.camera_service.cv2"
+    ) as mock_cv2, patch(
+        "modules.capture.camera_service.QTimer",
+    ):
+        mock_cap = MagicMock()
+        mock_cap.isOpened.return_value = True
+        mock_cv2.VideoCapture.return_value = mock_cap
 
-        with patch(
-            "capture.validate_mask",
-            wraps=__import__(
-                "shared.contracts", fromlist=["validate_mask"],
-            ).validate_mask,
-        ) as mock_val:
-            saver.save(image, binary)
-            mock_val.assert_called_once()
+        from modules.capture.camera_service import (
+            CameraService,
+        )
+        cam = CameraService.__new__(CameraService)
+        cam._camera_index = 0
+        cam._cap = None
+        cam._is_running = False
+        cam._timer = MagicMock()
 
-    def test_no_save_on_validation_failure(
-        self, data_dir: Path, saver: MaskSaver,
-    ) -> None:
-        """If validate_mask raises, files must not be saved."""
-        image = _synthetic_image()
-        binary = _circle_mask()
+        cam.start()
+        assert cam.is_active is True
 
-        with patch(
-            "capture.validate_mask",
-            side_effect=AssertionError("bad mask"),
-        ):
-            with pytest.raises(AssertionError):
-                saver.save(image, binary)
 
-        # No files should have been written
-        images_dir = data_dir / "images"
-        masks_dir = data_dir / "masks"
-        img_files = list(images_dir.glob("img_*.png"))
-        mask_files = list(masks_dir.glob("img_*.png"))
-        assert len(img_files) == 0
-        assert len(mask_files) == 0
-        
+def test_camera_service_parada():
+    """cam.stop() -> cam.is_active == False."""
+    from modules.capture.camera_service import (
+        CameraService,
+    )
+    cam = CameraService.__new__(CameraService)
+    cam._cap = MagicMock()
+    cam._is_running = True
+    cam._timer = MagicMock()
+
+    mock_cap = cam._cap
+    cam.stop()
+    assert cam.is_active is False
+    mock_cap.release.assert_called_once()
+
+
+# ═══════════════════════════════════════════════════════════
+#  SAMWorker — emits mask_ready
+# ═══════════════════════════════════════════════════════════
+
+def test_sam_worker_emite_mask_ready():
+    """SAMWorker emits mask_ready with mock service."""
+    fake_mask = np.ones((50, 50), dtype=bool)
+    fake_score = 0.95
+
+    mock_service = MagicMock()
+    mock_service.predict.return_value = (
+        fake_mask, fake_score,
+    )
+
+    from modules.capture.sam_service import SAMWorker
+
+    worker = SAMWorker(
+        service=mock_service,
+        image=np.zeros((50, 50, 3), dtype=np.uint8),
+        points=[(25, 25)],
+        labels=[1],
+    )
+
+    received = []
+
+    def on_ready(mask, score):
+        received.append((mask, score))
+
+    worker.mask_ready.connect(on_ready)
+    worker.run()
+
+    assert len(received) == 1
+    np.testing.assert_array_equal(
+        received[0][0], fake_mask,
+    )
+    assert received[0][1] == pytest.approx(0.95)
