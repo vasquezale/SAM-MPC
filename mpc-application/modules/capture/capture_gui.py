@@ -7,7 +7,7 @@
 ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝    ╚══════╝╚══════╝ ╚═════╝
 
 SAM Film Noir — Segment Anything, cinematically.
-# Version_1.6
+# Version_1.7 (Modularized)
 # Author: Fabian (code-assisted by Gemini)
 
 INSTALACIÓN:
@@ -27,6 +27,10 @@ import os
 import argparse
 import numpy as np
 from pathlib import Path
+
+# --- Imports de Servicios Modularizados (SOLID: Reutilización) ---
+from modules.common.camera_service import CameraService
+from modules.capture.sam_wrapper import SAMService, SAMWorker
 
 # ── Qt ─────────────────────────────────────────────────────────────────────────
 try:
@@ -202,129 +206,6 @@ QFrame#separator {{ background: {PALETTE['border']}; max-height: 1px; }}
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-#  LOGIC — SAM SERVICE (SOLID: SRP/DIP)
-# ══════════════════════════════════════════════════════════════════════════════
-class SAMService:
-    """
-    Clase de servicio que encapsula todas las operaciones con el modelo SAM.
-    Sigue el principio de Responsabilidad Única (SRP), separando la lógica
-    de inferencia de la interfaz gráfica.
-    """
-
-    def __init__(self, model_path: str, device: str = "cpu"):
-        """
-        Inicializa el servicio cargando el modelo SAM.
-        :param model_path: Ruta al archivo .pth del checkpoint.
-        :param device: Dispositivo de cómputo ('cuda' o 'cpu').
-        """
-        self.model_path = model_path
-        self.device = device
-        self.predictor = self._initialize_predictor()
-
-    def _initialize_predictor(self) -> SamPredictor:
-        """
-        Configura e instancia el predictor de SAM detectando el tipo de arquitectura
-        (Base, Large, Huge) automáticamente a partir del nombre del archivo.
-        """
-        fname = Path(self.model_path).stem.lower()
-        if "vit_h" in fname:
-            mtype = "vit_h"
-        elif "vit_l" in fname:
-            mtype = "vit_l"
-        else:
-            mtype = "vit_b"
-
-        # Cargar modelo desde el registro oficial de SAM
-        sam = sam_model_registry[mtype](checkpoint=self.model_path)
-        sam.to(device=self.device)
-        return SamPredictor(sam)
-
-    def predict(self, image: np.ndarray, points: list, labels: list, box: np.ndarray = None):
-        """
-        Ejecuta la inferencia sobre una imagen dada y devuelve la máscara con mayor score.
-        :param image: Array RGB de la imagen.
-        :param points: Lista de coordenadas (x, y).
-        :param labels: Lista de tipos (1=pos, 0=neg).
-        :param box: Bounding box opcional [x1, y1, x2, y2].
-        """
-        self.predictor.set_image(image)
-
-        kw = {}
-        if points:
-            kw["point_coords"] = np.array(points)
-            kw["point_labels"] = np.array(labels)
-        if box is not None:
-            kw["box"] = np.array(box)
-
-        # Inferencia multinivel para obtener la mejor segmentación posible
-        masks, scores, _ = self.predictor.predict(**kw, multimask_output=True)
-        best_idx = int(np.argmax(scores))
-
-        # Liberar memoria de GPU para evitar fragmentación en tarjetas con poca VRAM
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-
-        return masks[best_idx], float(scores[best_idx])
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-#  LOGIC — CAMERA SERVICE (SOLID: SRP)
-# ══════════════════════════════════════════════════════════════════════════════
-class CameraService(QObject):
-    """
-    Servicio dedicado a la gestión del stream de video usando OpenCV.
-    Hereda de QObject para permitir comunicación vía señales en hilos secundarios.
-    """
-    frame_ready = pyqtSignal(np.ndarray)
-    error_occurred = pyqtSignal(str)
-
-    def __init__(self, camera_index=0):
-        super().__init__()
-        self.camera_index = camera_index
-        self.cap = None
-        self._is_running = False
-        # El timer actúa como el 'reloj' del stream (~30Hz)
-        self._timer = QTimer()
-        self._timer.timeout.connect(self._read_frame)
-
-    @property
-    def is_active(self) -> bool:
-        return self._is_running
-
-    def start(self):
-        """Inicializa la captura de video."""
-        if self._is_running: return
-        
-        # Intenta abrir cámara con backend default
-        self.cap = cv2.VideoCapture(self.camera_index)
-        if not self.cap.isOpened():
-            # Fallback a V4L2 en Linux si el backend default falla
-            self.cap = cv2.VideoCapture(self.camera_index, cv2.CAP_V4L2)
-        
-        if not self.cap.isOpened():
-            self.error_occurred.emit(f"No se pudo abrir la cámara {self.camera_index}")
-            return
-
-        self._is_running = True
-        self._timer.start(30)  # Frecuencia de actualización de ~33ms per frame
-
-    def stop(self):
-        """Detiene el stream y libera el hardware de la cámara."""
-        self._is_running = False
-        self._timer.stop()
-        if self.cap:
-            self.cap.release()
-            self.cap = None
-
-    def _read_frame(self):
-        """Lectura interna de frames y conversión de espacio de color."""
-        if self.cap and self._is_running:
-            ret, frame = self.cap.read()
-            if ret:
-                # SAM y Qt esperan formato RGB, OpenCV entrega BGR por defecto
-                frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                self.frame_ready.emit(frame_rgb)
-
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  CANVAS — Lienzo interactivo
@@ -613,36 +494,6 @@ class ImageCanvas(QLabel):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-#  WORKER — Inferencia en background (SOLID: SRP)
-# ══════════════════════════════════════════════════════════════════════════════
-class SAMWorker(QThread):
-    """
-    Hilo de ejecución secundario para realizar la inferencia de SAM sin congelar
-    la interfaz de usuario (GUI). Comunicación mediante señales seguras.
-    """
-    mask_ready = pyqtSignal(np.ndarray, float)
-    error_occurred = pyqtSignal(str)
-
-    def __init__(self, service: SAMService, data: dict):
-        super().__init__()
-        self.service = service
-        self.data = data
-
-    def run(self):
-        """Método ejecutado en el hilo secundario."""
-        try:
-            # Delegar la inferencia al servicio lógico
-            mask, score = self.service.predict(
-                self.data['image'],
-                self.data['pos_pts'] + self.data['neg_pts'],
-                ([1]*len(self.data['pos_pts'])) + ([0]*len(self.data['neg_pts'])),
-                np.array(self.data['box']) if self.data['box'] is not None else None
-            )
-            # Notificar resultado a la UI
-            self.mask_ready.emit(mask, score)
-        except Exception as ex:
-            self.error_occurred.emit(str(ex))
-
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  VENTANA PRINCIPAL

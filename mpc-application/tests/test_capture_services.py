@@ -5,13 +5,15 @@ import os
 import sys
 
 # Ajustar path para importar los módulos correctamente
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../modules/capture')))
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-from capture_gui import SAMService, CameraService, ImageCanvas
+from modules.capture.capture_gui import ImageCanvas
+from modules.capture.sam_wrapper import SAMService
+from modules.common.camera_service import CameraService
 
 class TestSAMService(unittest.TestCase):
-    @patch('capture_gui.sam_model_registry')
-    @patch('capture_gui.SamPredictor')
+    @patch('modules.capture.sam_wrapper.sam_model_registry')
+    @patch('modules.capture.sam_wrapper.SamPredictor')
     def test_model_type_detection(self, mock_predictor, mock_registry):
         """Verifica que SAMService identifica el tipo de modelo por el nombre del archivo."""
         # Probar con vit_h
@@ -22,8 +24,8 @@ class TestSAMService(unittest.TestCase):
         svc_b = SAMService("models/sam_vit_b_01ec64.pth", device="cpu")
         mock_registry.__getitem__.assert_called_with("vit_b")
 
-    @patch('capture_gui.sam_model_registry')
-    @patch('capture_gui.SamPredictor')
+    @patch('modules.capture.sam_wrapper.sam_model_registry')
+    @patch('modules.capture.sam_wrapper.SamPredictor')
     def test_prediction_logic(self, mock_predictor_class, mock_registry):
         """Verifica que el servicio prepara los datos correctamente para SAM."""
         mock_predictor_inst = mock_predictor_class.return_value
@@ -39,7 +41,7 @@ class TestSAMService(unittest.TestCase):
         self.assertEqual(score, 0.95)
 
 class TestCameraService(unittest.TestCase):
-    @patch('capture_gui.cv2.VideoCapture')
+    @patch('modules.common.camera_service.cv2.VideoCapture')
     def test_camera_lifecycle(self, mock_capture):
         """Verifica el inicio y parada del servicio de cámara."""
         mock_inst = mock_capture.return_value
@@ -62,7 +64,7 @@ class TestImageCanvasLogic(unittest.TestCase):
         # pero para lógica pura de coordenadas podemos simular partes.
         pass
 
-    @patch('capture_gui.ImageCanvas.pixmap')
+    @patch('modules.capture.capture_gui.ImageCanvas.pixmap')
     def test_coordinate_conversion(self, mock_pixmap):
         """Verifica que la conversión de coordenadas widget -> imagen sea coherente."""
         from PyQt5.QtWidgets import QApplication

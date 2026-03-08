@@ -45,6 +45,27 @@ O simplemente ejecutar los scripts anteponiendo `uv run`:
 uv run train.py ...
 ```
 
+## Estructura del Proyecto
+
+La aplicación está organizada siguiendo principios **SOLID** para permitir la reutilización de componentes entre los diferentes módulos del pipeline:
+
+```text
+mpc-application/
+├── modules/
+│   ├── common/             # Lógica compartida por múltiples aplicaciones
+│   │   └── camera_service.py  # Gestión de OpenCV y VideoCapture
+│   ├── capture/            # Aplicación de adquisición y segmentación
+│   │   ├── capture_gui.py     # Interfaz gráfica (PyQt5)
+│   │   └── sam_wrapper.py     # Servicio de inferencia Segment Anything
+│   ├── train/              # Lógica de entrenamiento (GMM, Histogramas)
+│   └── view/               # Visualización de resultados
+├── tests/                  # Pruebas unitarias (pytest)
+├── models/                 # Checkpoints de modelos (SAM)
+├── download_sam.sh         # Script de automatización de descarga
+├── setup_env_uv.sh         # Script de configuración de entorno
+└── requirements.txt        # Dependencias del proyecto
+```
+
 ---
 
 ## Flujo de Uso
