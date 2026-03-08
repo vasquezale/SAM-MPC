@@ -7,6 +7,7 @@
 ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝    ╚══════╝╚══════╝ ╚═════╝
 
 SAM Film Noir — Segment Anything, cinematically.
+# Version_1.2
 
 INSTALACIÓN:
     pip install PyQt5 torch torchvision segment-anything opencv-python Pillow numpy
@@ -61,99 +62,80 @@ except ImportError:
     pass  # handled gracefully in UI
 
 # ══════════════════════════════════════════════════════════════════════════════
-#  PALETA FILM NOIR
+#  PALETA FILM NOIR (PEP8: Variables descriptivas y ordenadas)
 # ══════════════════════════════════════════════════════════════════════════════
 PALETTE = {
-    "bg":          "#0a0a0a",
-    "bg2":         "#111111",
-    "bg3":         "#1a1a1a",
+    "bg_main":     "#0a0a0a",
+    "bg_secondary":"#111111",
+    "bg_tertiary": "#1a1a1a",
     "panel":       "#141414",
     "border":      "#2a2a2a",
-    "accent":      "#e8c84a",   # amber cinema
-    "accent2":     "#c0392b",   # blood red
-    "accent3":     "#4a9ade",   # cold blue
-    "text":        "#d4cfc8",
+    "accent_amber":"#e8c84a",   # Cine amber
+    "accent_red":  "#c0392b",   # Blood red
+    "accent_blue": "#4a9ade",   # Cold blue
+    "text_main":   "#d4cfc8",
     "text_dim":    "#5a5550",
     "text_bright": "#f0ebe3",
-    "green":       "#2ecc71",
+    "green_ok":    "#2ecc71",
     "hover":       "#1f1f1f",
 }
 
 STYLESHEET = f"""
 QMainWindow, QWidget {{
-    background-color: {PALETTE['bg']};
-    color: {PALETTE['text']};
+    background-color: {PALETTE['bg_main']};
+    color: {PALETTE['text_main']};
     font-family: 'Courier New', 'Consolas', monospace;
     font-size: 12px;
 }}
 
 QGroupBox {{
     border: 1px solid {PALETTE['border']};
-    border-top: 2px solid {PALETTE['accent']};
+    border-top: 2px solid {PALETTE['accent_amber']};
     margin-top: 8px;
     padding-top: 10px;
-    color: {PALETTE['accent']};
+    color: {PALETTE['accent_amber']};
     font-size: 10px;
     letter-spacing: 2px;
     text-transform: uppercase;
 }}
 QGroupBox::title {{
     subcontrol-origin: margin;
-    left: 10px;
-    padding: 0 4px;
-    color: {PALETTE['accent']};
+    subcontrol-position: top center;
+    padding: 0 5px;
 }}
 
 QPushButton {{
-    background-color: {PALETTE['bg3']};
-    color: {PALETTE['text']};
+    background-color: {PALETTE['bg_tertiary']};
     border: 1px solid {PALETTE['border']};
-    padding: 8px 16px;
-    font-family: 'Courier New', monospace;
-    font-size: 11px;
+    padding: 8px 15px;
+    color: {PALETTE['text_main']};
+    text-transform: uppercase;
+    font-weight: bold;
     letter-spacing: 1px;
 }}
 QPushButton:hover {{
     background-color: {PALETTE['hover']};
-    border-color: {PALETTE['accent']};
-    color: {PALETTE['accent']};
+    border-color: {PALETTE['accent_amber']};
 }}
-QPushButton:pressed {{
-    background-color: {PALETTE['accent']};
-    color: {PALETTE['bg']};
+QPushButton#primary {{
+    border: 1px solid {PALETTE['accent_amber']};
+    color: {PALETTE['accent_amber']};
+}}
+QPushButton#primary:hover {{
+    background-color: {PALETTE['accent_amber']};
+    color: {PALETTE['bg_main']};
 }}
 QPushButton:disabled {{
     color: {PALETTE['text_dim']};
-    border-color: {PALETTE['bg3']};
-}}
-
-QPushButton#primary {{
-    background-color: {PALETTE['accent']};
-    color: {PALETTE['bg']};
-    border: none;
-    font-weight: bold;
-    letter-spacing: 2px;
-}}
-QPushButton#primary:hover {{
-    background-color: #f0d060;
-    color: {PALETTE['bg']};
-}}
-QPushButton#danger {{
-    background-color: transparent;
-    color: {PALETTE['accent2']};
-    border: 1px solid {PALETTE['accent2']};
-}}
-QPushButton#danger:hover {{
-    background-color: {PALETTE['accent2']};
-    color: white;
+    border-color: {PALETTE['bg_tertiary']};
 }}
 
 QLabel {{
-    color: {PALETTE['text']};
+    color: {PALETTE['text_main']};
     background: transparent;
 }}
 QLabel#title {{
-    color: {PALETTE['accent']};
+    color: {PALETTE['accent_amber']};
     font-size: 22px;
     letter-spacing: 6px;
     font-weight: bold;
@@ -163,108 +145,109 @@ QLabel#subtitle {{
     font-size: 9px;
     letter-spacing: 3px;
 }}
-QLabel#status_ok {{
-    color: {PALETTE['green']};
-}}
-QLabel#status_warn {{
-    color: {PALETTE['accent']};
-}}
-QLabel#status_err {{
-    color: {PALETTE['accent2']};
-}}
+QLabel#status_ok {{ color: {PALETTE['green_ok']}; }}
+QLabel#status_warn {{ color: {PALETTE['accent_amber']}; }}
+QLabel#status_err {{ color: {PALETTE['accent_red']}; }}
 
 QComboBox {{
-    background-color: {PALETTE['bg3']};
-    color: {PALETTE['text']};
+    background-color: {PALETTE['bg_tertiary']};
+    color: {PALETTE['text_main']};
     border: 1px solid {PALETTE['border']};
     padding: 5px 8px;
-    font-family: 'Courier New', monospace;
 }}
-QComboBox:hover {{ border-color: {PALETTE['accent']}; }}
-QComboBox QAbstractItemView {{
-    background: {PALETTE['bg2']};
-    color: {PALETTE['text']};
-    selection-background-color: {PALETTE['accent']};
-    selection-color: {PALETTE['bg']};
-    border: 1px solid {PALETTE['border']};
-}}
+QComboBox:hover {{ border-color: {PALETTE['accent_amber']}; }}
 
 QSlider::groove:horizontal {{
     height: 3px;
     background: {PALETTE['border']};
 }}
 QSlider::handle:horizontal {{
-    background: {PALETTE['accent']};
+    background: {PALETTE['accent_amber']};
     width: 14px;
     height: 14px;
     margin: -5px 0;
     border-radius: 7px;
 }}
-QSlider::sub-page:horizontal {{
-    background: {PALETTE['accent']};
-}}
 
-QCheckBox {{
-    color: {PALETTE['text']};
-    spacing: 8px;
-}}
+QCheckBox {{ color: {PALETTE['text_main']}; spacing: 8px; }}
 QCheckBox::indicator {{
     width: 14px;
     height: 14px;
     border: 1px solid {PALETTE['border']};
-    background: {PALETTE['bg3']};
+    background: {PALETTE['bg_tertiary']};
 }}
 QCheckBox::indicator:checked {{
-    background: {PALETTE['accent']};
-    border-color: {PALETTE['accent']};
+    background: {PALETTE['accent_amber']};
+    border-color: {PALETTE['accent_amber']};
 }}
 
 QProgressBar {{
-    background: {PALETTE['bg3']};
+    background: {PALETTE['bg_tertiary']};
     border: 1px solid {PALETTE['border']};
     height: 4px;
     text-align: center;
-    color: transparent;
 }}
-QProgressBar::chunk {{
-    background: {PALETTE['accent']};
-}}
-
-QSplitter::handle {{
-    background: {PALETTE['border']};
-    width: 2px;
-}}
-
-QScrollBar:vertical {{
-    background: {PALETTE['bg2']};
-    width: 8px;
-    border: none;
-}}
-QScrollBar::handle:vertical {{
-    background: {PALETTE['border']};
-    min-height: 20px;
-    border-radius: 4px;
-}}
-QScrollBar::handle:vertical:hover {{
-    background: {PALETTE['accent']};
-}}
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
+QProgressBar::chunk {{ background: {PALETTE['accent_amber']}; }}
 
 QStatusBar {{
-    background: {PALETTE['bg2']};
+    background: {PALETTE['bg_secondary']};
     border-top: 1px solid {PALETTE['border']};
     color: {PALETTE['text_dim']};
     font-size: 10px;
 }}
 
-QFrame#separator {{
-    background: {PALETTE['border']};
-    max-height: 1px;
-}}
+QFrame#separator {{ background: {PALETTE['border']}; max-height: 1px; }}
 """
 
+
 # ══════════════════════════════════════════════════════════════════════════════
-#  CANVAS  — lienzo interactivo con puntos y bounding box
+#  LOGIC — SAM SERVICE (SOLID: SRP/DIP)
+# ══════════════════════════════════════════════════════════════════════════════
+class SAMService:
+    """Clase de servicio que encapsula todas las operaciones con el modelo SAM."""
+
+    def __init__(self, model_path: str, device: str = "cpu"):
+        self.model_path = model_path
+        self.device = device
+        self.predictor = self._initialize_predictor()
+
+    def _initialize_predictor(self) -> SamPredictor:
+        """Configura e instancia el predictor de SAM."""
+        fname = Path(self.model_path).stem.lower()
+        if "vit_h" in fname:
+            mtype = "vit_h"
+        elif "vit_l" in fname:
+            mtype = "vit_l"
+        else:
+            mtype = "vit_b"
+
+        sam = sam_model_registry[mtype](checkpoint=self.model_path)
+        sam.to(device=self.device)
+        return SamPredictor(sam)
+
+    def predict(self, image: np.ndarray, points: list, labels: list, box: np.ndarray = None):
+        """Ejecuta la inferencia y devuelve la mejor máscara."""
+        self.predictor.set_image(image)
+
+        kw = {}
+        if points:
+            kw["point_coords"] = np.array(points)
+            kw["point_labels"] = np.array(labels)
+        if box is not None:
+            kw["box"] = np.array(box)
+
+        masks, scores, _ = self.predictor.predict(**kw, multimask_output=True)
+        best_idx = int(np.argmax(scores))
+
+        # Liberar memoria de GPU preventivamente
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+        return masks[best_idx], float(scores[best_idx])
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+#  CANVAS — Lienzo interactivo
 # ══════════════════════════════════════════════════════════════════════════════
 class ImageCanvas(QLabel):
     """Widget que renderiza la imagen y captura interacciones del usuario."""
@@ -299,108 +282,83 @@ class ImageCanvas(QLabel):
         self.show_mask     = True
         self.show_points   = True
 
-        self._placeholder()
-
-    # ── placeholder ───────────────────────────────────────────────────────────
-    def _placeholder(self):
-        pm = QPixmap(500, 400)
-        pm.fill(QColor(PALETTE['bg3']))
-        p = QPainter(pm)
-        p.setPen(QColor(PALETTE['border']))
-        for i in range(0, 500, 30):
-            p.drawLine(i, 0, i, 400)
-        for i in range(0, 400, 30):
-            p.drawLine(0, i, 500, i)
-        p.setPen(QColor(PALETTE['accent']))
-        p.setFont(QFont("Courier New", 14, QFont.Bold))
-        p.drawText(pm.rect(), Qt.AlignCenter, "[ DROP IMAGE HERE ]")
-        p.end()
-        self.setPixmap(pm)
-
-    # ── helpers de coordenadas ────────────────────────────────────────────────
-    def _img_rect(self) -> QRect:
-        """Rectángulo donde se dibuja la imagen dentro del QLabel."""
-        if self._display_pixmap is None:
-            return QRect()
-        pw, ph = self._display_pixmap.width(), self._display_pixmap.height()
-        lw, lh = self.width(), self.height()
-        x0 = (lw - pw) // 2
-        y0 = (lh - ph) // 2
-        return QRect(x0, y0, pw, ph)
-
-    def _widget_to_image(self, wx: int, wy: int) -> tuple[int,int] | None:
-        if self._original_image is None: return None
-        r = self._img_rect()
-        if not r.contains(wx, wy): return None
-        ih, iw = self._original_image.shape[:2]
-        rx = (wx - r.x()) / r.width()
-        ry = (wy - r.y()) / r.height()
-        return int(rx * iw), int(ry * ih)
-
-    def _image_to_widget(self, ix: int, iy: int) -> QPoint:
-        r = self._img_rect()
-        ih, iw = self._original_image.shape[:2]
-        wx = int(ix / iw * r.width()) + r.x()
-        wy = int(iy / ih * r.height()) + r.y()
-        return QPoint(wx, wy)
-
-    # ── carga de imagen ───────────────────────────────────────────────────────
     def load_image(self, path: str):
-        img = cv2.imread(path)
-        if img is None:
-            img_pil = np.array(Image.open(path).convert("RGB"))
-            self._original_image = img_pil
-        else:
-            self._original_image = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-        self._mask = None
-        self._points_pos.clear()
-        self._points_neg.clear()
-        self._box = None
-        self._update_display()
-
-    def set_mask(self, mask: np.ndarray):
-        self._mask = mask
+        """Carga imagen y reinicia estado."""
+        img_bgr = cv2.imread(path)
+        if img_bgr is None: return
+        self._original_image = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+        self.clear_prompts()
         self._update_display()
 
     def clear_prompts(self):
-        self._points_pos.clear()
-        self._points_neg.clear()
+        """Limpia puntos, cajas y máscara."""
+        self._points_pos = []
+        self._points_neg = []
         self._box = None
         self._mask = None
         self._update_display()
 
     def set_mode(self, mode: str):
         self._mode = mode
-        cursors = {"point": Qt.CrossCursor, "negpoint": Qt.ForbiddenCursor, "box": Qt.SizeFDiagCursor}
-        self.setCursor(cursors.get(mode, Qt.CrossCursor))
 
-    # ── render ────────────────────────────────────────────────────────────────
+    def set_mask(self, mask: np.ndarray):
+        self._mask = mask
+        self._update_display()
+
+    # ── lógica de dibujo ──────────────────────────────────────────────────────
+    def _img_rect(self) -> QRect:
+        """Calcula el QRect donde realmente se dibuja la imagen dentro del Label."""
+        if self.pixmap() is None: return QRect()
+        return self.pixmap().rect()
+
+    def _widget_to_image(self, wx, wy) -> tuple[int, int] | None:
+        """Convierte coordenadas del widget a coordenadas de píxel de la imagen."""
+        if self._original_image is None: return None
+        
+        pw, ph = self.pixmap().width(), self.pixmap().height()
+        lw, lh = self.width(), self.height()
+        
+        # offset por alineación centrada
+        ox = (lw - pw) // 2
+        oy = (lh - ph) // 2
+        
+        ix = int((wx - ox) * self._original_image.shape[1] / pw)
+        iy = int((wy - oy) * self._original_image.shape[0] / ph)
+        
+        if 0 <= ix < self._original_image.shape[1] and 0 <= iy < self._original_image.shape[0]:
+            return ix, iy
+        return None
+
+    def _image_to_widget(self, ix, iy) -> QPoint:
+        """Inverso de widget_to_image."""
+        pw, ph = self.pixmap().width(), self.pixmap().height()
+        lw, lh = self.width(), self.height()
+        ox, oy = (lw - pw) // 2, (lh - ph) // 2
+        
+        wx = int(ix * pw / self._original_image.shape[1]) + ox
+        wy = int(iy * ph / self._original_image.shape[0]) + oy
+        return QPoint(wx, wy)
+
     def _update_display(self):
-        if self._original_image is None:
-            return
-
-        img = self._original_image.copy()
-        h, w = img.shape[:2]
-
-        # Máscara
-        if self._mask is not None and self.show_mask:
-            overlay = img.copy()
-            color   = self.mask_color
-            overlay[self._mask] = (
-                overlay[self._mask] * (1 - self.mask_alpha) +
-                color * self.mask_alpha
-            ).astype(np.uint8)
-            # contorno
-            mask_u8 = self._mask.astype(np.uint8) * 255
-            contours, _ = cv2.findContours(mask_u8, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-            cv2.drawContours(overlay, contours, -1, tuple(int(c) for c in color), 2)
-            img = overlay
-
-        # Convertir a QPixmap escalada
-        qimg = QImage(img.data, w, h, 3*w, QImage.Format_RGB888)
-        pm   = QPixmap.fromImage(qimg)
-        scaled = pm.scaled(self.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        self._display_pixmap = scaled
+        if self._original_image is None: return
+        
+        h, w = self._original_image.shape[:2]
+        qimg = QImage(self._original_image.data, w, h, 3*w, QImage.Format_RGB888)
+        base_pixmap = QPixmap.fromImage(qimg)
+        
+        # Escalar al tamaño del widget manteniendo aspecto
+        scaled = base_pixmap.scaled(self.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        self._display_pixmap = scaled.copy()
+        
+        # Capa de Máscara
+        if self.show_mask and self._mask is not None:
+            mask_overlay = np.zeros((h, w, 4), dtype=np.uint8)
+            mask_overlay[self._mask] = [*self.mask_color, int(255 * self.mask_alpha)]
+            qmask = QImage(mask_overlay.data, w, h, 4*w, QImage.Format_RGBA8888)
+            
+            painter = QPainter(scaled)
+            painter.drawPixmap(0, 0, QPixmap.fromImage(qmask).scaled(scaled.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            painter.end()
 
         # Pintar puntos y box encima
         painter = QPainter(scaled)
@@ -425,7 +383,7 @@ class ImageCanvas(QLabel):
                 wp1.x()-r.x(), wp1.y()-r.y(),
                 wp2.x()-wp1.x(), wp2.y()-wp1.y()
             )
-            pen = QPen(QColor(PALETTE['accent3']), 2, Qt.DashLine)
+            pen = QPen(QColor(PALETTE['accent_blue']), 2, Qt.DashLine)
             painter.setPen(pen)
             painter.setBrush(Qt.NoBrush)
             painter.drawRect(rect)
@@ -434,7 +392,7 @@ class ImageCanvas(QLabel):
         self.setPixmap(scaled)
 
     def _draw_point(self, p: QPainter, pt: QPoint, positive: bool):
-        color = QColor(PALETTE['accent']) if positive else QColor(PALETTE['accent2'])
+        color = QColor(PALETTE['accent_amber']) if positive else QColor(PALETTE['accent_red'])
         p.setPen(QPen(Qt.black, 1))
         p.setBrush(QBrush(color))
         p.drawEllipse(pt, 8, 8)
@@ -493,7 +451,7 @@ class ImageCanvas(QLabel):
         pm = self._display_pixmap.copy()
         p  = QPainter(pm)
         r  = self._img_rect()
-        pen = QPen(QColor(PALETTE['accent3']), 2, Qt.DashLine)
+        pen = QPen(QColor(PALETTE['accent_blue']), 2, Qt.DashLine)
         p.setPen(pen)
         p.setBrush(QBrush(QColor(74, 154, 222, 30)))
         sx, sy = self._box_start.x()-r.x(), self._box_start.y()-r.y()
@@ -533,53 +491,36 @@ class ImageCanvas(QLabel):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-#  WORKER THREAD — SAM inference en background
+#  WORKER — Inferencia en background (SOLID: SRP)
 # ══════════════════════════════════════════════════════════════════════════════
 class SAMWorker(QThread):
-    maskReady = pyqtSignal(np.ndarray, float)
-    error     = pyqtSignal(str)
+    """Hilo de ejecución para no bloquear la interfaz durante la inferencia."""
+    mask_ready = pyqtSignal(np.ndarray, float)
+    error_occurred = pyqtSignal(str)
 
-    def __init__(self, predictor, image, pos_pts, neg_pts, box):
+    def __init__(self, service: SAMService, data: dict):
         super().__init__()
-        self.predictor = predictor
-        self.image     = image
-        self.pos_pts   = pos_pts
-        self.neg_pts   = neg_pts
-        self.box       = box
+        self.service = service
+        self.data = data
 
     def run(self):
         try:
-            self.predictor.set_image(self.image)
-
-            # Preparar inputs
-            all_pts   = self.pos_pts + self.neg_pts
-            all_labels= ([1]*len(self.pos_pts)) + ([0]*len(self.neg_pts))
-
-            kw = {}
-            if all_pts:
-                kw["point_coords"]  = np.array(all_pts)
-                kw["point_labels"]  = np.array(all_labels)
-            if self.box is not None:
-                kw["box"] = np.array(self.box)
-
-            masks, scores, _ = self.predictor.predict(
-                **kw,
-                multimask_output=True
+            mask, score = self.service.predict(
+                self.data['image'],
+                self.data['pos_pts'] + self.data['neg_pts'],
+                ([1]*len(self.data['pos_pts'])) + ([0]*len(self.data['neg_pts'])),
+                np.array(self.data['box']) if self.data['box'] is not None else None
             )
-            best_idx = int(np.argmax(scores))
-            self.maskReady.emit(masks[best_idx], float(scores[best_idx]))
-            
-            # Liberar caché de CUDA para evitar fragmentación
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
+            self.mask_ready.emit(mask, score)
         except Exception as ex:
-            self.error.emit(str(ex))
+            self.error_occurred.emit(str(ex))
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  VENTANA PRINCIPAL
 # ══════════════════════════════════════════════════════════════════════════════
 class SAMFilmApp(QMainWindow):
+    """Ventana principal de la aplicación SAM Film Noir."""
 
     def __init__(self, model_path: str | None = None):
         super().__init__()
@@ -587,15 +528,15 @@ class SAMFilmApp(QMainWindow):
         self.setMinimumSize(1100, 720)
         self.setAcceptDrops(True)
 
-        self.predictor: SamPredictor | None = None
-        self._worker:   SAMWorker   | None  = None
-        self._score: float = 0.0
+        self.service:   SAMService | None = None
+        self._worker:   SAMWorker  | None = None
+        self._score:    float = 0.0
         self._model_path = model_path
         self._auto_segment = False
 
         self._build_ui()
         self.setStyleSheet(STYLESHEET)
-        self._check_sam()
+        self._check_sam_installation()
 
         if model_path:
             QTimer.singleShot(200, lambda: self._load_model(model_path))
@@ -706,7 +647,7 @@ class SAMFilmApp(QMainWindow):
         gs_lay = QVBoxLayout(grp_score)
         self.lbl_score = QLabel("—")
         self.lbl_score.setAlignment(Qt.AlignCenter)
-        self.lbl_score.setStyleSheet(f"font-size:22px; color:{PALETTE['accent']}; letter-spacing:3px;")
+        self.lbl_score.setStyleSheet(f"font-size:22px; color:{PALETTE['accent_amber']}; letter-spacing:3px;")
         gs_lay.addWidget(self.lbl_score)
         lv.addWidget(grp_score)
 
@@ -721,7 +662,7 @@ class SAMFilmApp(QMainWindow):
         # toolbar
         toolbar = QWidget()
         toolbar.setFixedHeight(46)
-        toolbar.setStyleSheet(f"background:{PALETTE['bg2']}; border-bottom:1px solid {PALETTE['border']};")
+        toolbar.setStyleSheet(f"background:{PALETTE['bg_secondary']}; border-bottom:1px solid {PALETTE['border']};")
         tl = QHBoxLayout(toolbar)
         tl.setContentsMargins(12, 0, 12, 0)
         tl.setSpacing(8)
@@ -740,10 +681,6 @@ class SAMFilmApp(QMainWindow):
         self.btn_export_mask.setFixedHeight(32)
         self.btn_export_mask.clicked.connect(self._export_mask)
 
-        self.btn_export_cutout = QPushButton("✂  RECORTAR OBJETO")
-        self.btn_export_cutout.setFixedHeight(32)
-        self.btn_export_cutout.clicked.connect(self._export_cutout)
-
         self.pb_inference = QProgressBar()
         self.pb_inference.setRange(0,0)
         self.pb_inference.setFixedWidth(120)
@@ -752,7 +689,6 @@ class SAMFilmApp(QMainWindow):
         tl.addWidget(self.btn_segment)
         tl.addWidget(self.btn_clear)
         tl.addWidget(self.btn_export_mask)
-        tl.addWidget(self.btn_export_cutout)
         tl.addStretch()
         tl.addWidget(self.pb_inference)
 
@@ -774,13 +710,11 @@ class SAMFilmApp(QMainWindow):
         self.setStatusBar(sb)
 
     # ── SAM check ─────────────────────────────────────────────────────────────
-    def _check_sam(self):
+    def _check_sam_installation(self):
+        """Verifica disponibilidad de SAM en el sistema."""
         if not SAM_AVAILABLE:
             self.lbl_model.setText("⚠ SAM no instalado")
             self.lbl_model.setObjectName("status_warn")
-            self.statusBar().showMessage(
-                "Instala SAM: pip install torch torchvision segment-anything"
-            )
         else:
             self.lbl_model.setText("SAM disponible · sin modelo")
             self.lbl_model.setObjectName("status_warn")
@@ -794,35 +728,23 @@ class SAMFilmApp(QMainWindow):
         if path: self._load_model(path)
 
     def _load_model(self, path: str):
+        """Carga el modelo a través del servicio SAMService."""
         if not SAM_AVAILABLE:
-            QMessageBox.critical(self, "Error", "segment_anything no está instalado.\n\npip install segment-anything torch torchvision")
             return
-        if not os.path.exists(path):
-            QMessageBox.critical(self, "Error", f"Archivo no encontrado:\n{path}")
-            return
-
+        
         self.lbl_model.setText("Cargando modelo…")
         self.btn_load_model.setEnabled(False)
         self.pb_model.show()
         QApplication.processEvents()
 
         try:
-            # auto-detectar tipo por nombre
-            fname = Path(path).stem.lower()
-            if "vit_h" in fname:  mtype = "vit_h"
-            elif "vit_l" in fname: mtype = "vit_l"
-            else:                  mtype = "vit_b"
-
-            device = "cuda" if (SAM_AVAILABLE and torch.cuda.is_available()) else "cpu"
-            sam    = sam_model_registry[mtype](checkpoint=path)
-            sam.to(device=device)
-            self.predictor = SamPredictor(sam)
-
-            short = Path(path).name
-            self.lbl_model.setText(f"✓ {short}\n({mtype} · {device.upper()})")
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+            self.service = SAMService(path, device=device)
+            
+            short_name = Path(path).name
+            self.lbl_model.setText(f"✓ {short_name}\n({device.upper()})")
             self.lbl_model.setObjectName("status_ok")
-            self.statusBar().showMessage(f"Modelo cargado: {short} en {device.upper()}")
-            self._update_segment_btn()
+            self._update_ui_state()
         except Exception as ex:
             self.lbl_model.setText(f"Error: {ex}")
             self.lbl_model.setObjectName("status_err")
@@ -843,12 +765,12 @@ class SAMFilmApp(QMainWindow):
         img = self.canvas.image
         h, w = img.shape[:2]
         self.lbl_imginfo.setText(f"{Path(path).name}\n{w}×{h} px")
-        self.statusBar().showMessage(f"Imagen cargada: {Path(path).name}")
-        self._update_segment_btn()
+        self._update_ui_state()
 
-    def _update_segment_btn(self):
-        ok = self.predictor is not None and self.canvas.image is not None
-        self.btn_segment.setEnabled(ok)
+    def _update_ui_state(self):
+        """Actualiza la disponibilidad de botones."""
+        has_reqs = self.service is not None and self.canvas.image is not None
+        self.btn_segment.setEnabled(has_reqs)
 
     # ── modos ─────────────────────────────────────────────────────────────────
     def _on_mode_changed(self, idx: int):
@@ -857,55 +779,55 @@ class SAMFilmApp(QMainWindow):
 
     # ── callbacks de interacción ──────────────────────────────────────────────
     def _on_point_added(self, x, y, positive):
-        kind = "positivo" if positive else "negativo"
-        self.statusBar().showMessage(f"Punto {kind} en ({x}, {y})")
         if self._auto_segment:
             self._run_segment()
 
     def _on_box_drawn(self, x1, y1, x2, y2):
-        self.statusBar().showMessage(f"Bounding box: ({x1},{y1}) → ({x2},{y2})")
         if self._auto_segment:
             self._run_segment()
 
     # ── segmentación ─────────────────────────────────────────────────────────
     def _run_segment(self):
-        if self.predictor is None or self.canvas.image is None:
+        """Prepara e inicia el SAMWorker para la inferencia."""
+        if self.service is None or self.canvas.image is None:
             return
-        pos_pts, neg_pts = self.canvas.points
-        box = self.canvas.box
-        if not pos_pts and not neg_pts and box is None:
-            self.statusBar().showMessage("Agrega puntos o un bounding box primero.")
+        
+        pos, neg = self.canvas.points
+        if not pos and not neg and self.canvas.box is None:
             return
 
         self.btn_segment.setEnabled(False)
         self.pb_inference.show()
-        self.statusBar().showMessage("Ejecutando SAM…")
 
-        self._worker = SAMWorker(
-            self.predictor,
-            self.canvas.image,
-            pos_pts, neg_pts, box
-        )
-        self._worker.maskReady.connect(self._on_mask_ready)
-        self._worker.error.connect(self._on_sam_error)
+        data = {
+            'image':   self.canvas.image,
+            'pos_pts': pos,
+            'neg_pts': neg,
+            'box':     self.canvas.box
+        }
+
+        self._worker = SAMWorker(self.service, data)
+        self._worker.mask_ready.connect(self._on_mask_ready)
+        self._worker.error_occurred.connect(self._on_sam_error)
         self._worker.start()
 
     def _on_mask_ready(self, mask: np.ndarray, score: float):
+        """Actualiza el canvas con la nueva máscara."""
         self.canvas.set_mask(mask)
         self._score = score
         pct = int(score * 100)
         self.lbl_score.setText(f"{pct}%")
-        color = PALETTE['green'] if pct>80 else PALETTE['accent'] if pct>50 else PALETTE['accent2']
+        
+        # Color según confianza
+        color = PALETTE['green_ok'] if pct > 80 else PALETTE['accent_amber'] if pct > 50 else PALETTE['accent_red']
         self.lbl_score.setStyleSheet(f"font-size:28px; color:{color}; letter-spacing:3px;")
-        self.statusBar().showMessage(f"Máscara lista · confianza {pct}%")
-        self._finish_inference()
+        
+        self.pb_inference.hide()
+        self.btn_segment.setEnabled(True)
 
     def _on_sam_error(self, msg: str):
+        """Maneja errores de inferencia."""
         QMessageBox.critical(self, "Error SAM", msg)
-        self.statusBar().showMessage(f"Error: {msg}")
-        self._finish_inference()
-
-    def _finish_inference(self):
         self.pb_inference.hide()
         self.btn_segment.setEnabled(True)
 
@@ -913,8 +835,7 @@ class SAMFilmApp(QMainWindow):
     def _clear_prompts(self):
         self.canvas.clear_prompts()
         self.lbl_score.setText("—")
-        self.lbl_score.setStyleSheet(f"font-size:22px; color:{PALETTE['accent']}; letter-spacing:3px;")
-        self.statusBar().showMessage("Puntos y máscara limpiados.")
+        self.lbl_score.setStyleSheet(f"font-size:22px; color:{PALETTE['accent_amber']}; letter-spacing:3px;")
 
     # ── exportar ──────────────────────────────────────────────────────────────
     def _export_mask(self):
@@ -926,19 +847,6 @@ class SAMFilmApp(QMainWindow):
         if path:
             mask_img = Image.fromarray((mask * 255).astype(np.uint8))
             mask_img.save(path)
-            self.statusBar().showMessage(f"Máscara exportada: {path}")
-
-    def _export_cutout(self):
-        mask = self.canvas.mask
-        img  = self.canvas.image
-        if mask is None or img is None:
-            QMessageBox.information(self, "Sin máscara", "Primero genera una máscara.")
-            return
-        path, _ = QFileDialog.getSaveFileName(self, "Guardar recorte", "recorte.png", "PNG (*.png)")
-        if path:
-            rgba = np.dstack([img, (mask * 255).astype(np.uint8)])
-            Image.fromarray(rgba, "RGBA").save(path)
-            self.statusBar().showMessage(f"Recorte exportado: {path}")
 
     # ── opciones de visualización ─────────────────────────────────────────────
     def _on_vis_changed(self):
@@ -990,18 +898,18 @@ def main():
 
     # paleta Qt base oscura
     pal = QPalette()
-    pal.setColor(QPalette.Window,          QColor(PALETTE['bg']))
-    pal.setColor(QPalette.WindowText,      QColor(PALETTE['text']))
-    pal.setColor(QPalette.Base,            QColor(PALETTE['bg2']))
-    pal.setColor(QPalette.AlternateBase,   QColor(PALETTE['bg3']))
-    pal.setColor(QPalette.ToolTipBase,     QColor(PALETTE['bg2']))
-    pal.setColor(QPalette.ToolTipText,     QColor(PALETTE['text']))
-    pal.setColor(QPalette.Text,            QColor(PALETTE['text']))
-    pal.setColor(QPalette.Button,          QColor(PALETTE['bg3']))
-    pal.setColor(QPalette.ButtonText,      QColor(PALETTE['text']))
+    pal.setColor(QPalette.Window,          QColor(PALETTE['bg_main']))
+    pal.setColor(QPalette.WindowText,      QColor(PALETTE['text_main']))
+    pal.setColor(QPalette.Base,            QColor(PALETTE['bg_secondary']))
+    pal.setColor(QPalette.AlternateBase,   QColor(PALETTE['bg_tertiary']))
+    pal.setColor(QPalette.ToolTipBase,     QColor(PALETTE['bg_secondary']))
+    pal.setColor(QPalette.ToolTipText,     QColor(PALETTE['text_main']))
+    pal.setColor(QPalette.Text,            QColor(PALETTE['text_main']))
+    pal.setColor(QPalette.Button,          QColor(PALETTE['bg_tertiary']))
+    pal.setColor(QPalette.ButtonText,      QColor(PALETTE['text_main']))
     pal.setColor(QPalette.BrightText,      QColor(PALETTE['text_bright']))
-    pal.setColor(QPalette.Highlight,       QColor(PALETTE['accent']))
-    pal.setColor(QPalette.HighlightedText, QColor(PALETTE['bg']))
+    pal.setColor(QPalette.Highlight,       QColor(PALETTE['accent_amber']))
+    pal.setColor(QPalette.HighlightedText, QColor(PALETTE['bg_main']))
     app.setPalette(pal)
 
     win = SAMFilmApp(model_path=args.model)
