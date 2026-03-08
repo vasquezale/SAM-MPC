@@ -7,7 +7,8 @@
 ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝    ╚══════╝╚══════╝ ╚═════╝
 
 SAM Film Noir — Segment Anything, cinematically.
-# Version_1.3
+# Version_1.4
+# Author: Fabian (code-assisted by Gemini)
 
 INSTALACIÓN:
     pip install PyQt5 torch torchvision segment-anything opencv-python Pillow numpy
@@ -598,7 +599,6 @@ class SAMFilmApp(QMainWindow):
         self._score:    float = 0.0
         self._model_path = model_path
         self._auto_segment = False
-        self._output_dir = os.path.abspath("./img")
 
         self._build_ui()
         self.setStyleSheet(STYLESHEET)
@@ -675,15 +675,6 @@ class SAMFilmApp(QMainWindow):
         gi_lay.addWidget(self.btn_camera)
         gi_lay.addWidget(self.lbl_imginfo)
         lv.addWidget(grp_img)
-        
-        # directorio salida
-        grp_out = QGroupBox("SALIDA")
-        go_lay = QVBoxLayout(grp_out)
-        self.btn_out_dir = QPushButton(f"DIR: ./img")
-        self.btn_out_dir.setStyleSheet(f"text-align:left; font-size:10px; color:{PALETTE['text_dim']};")
-        self.btn_out_dir.clicked.connect(self._browse_output_dir)
-        go_lay.addWidget(self.btn_out_dir)
-        lv.addWidget(grp_out)
 
         # modo de interacción
         grp_mode = QGroupBox("MODO DE SELECCIÓN")
@@ -832,15 +823,6 @@ class SAMFilmApp(QMainWindow):
         finally:
             self.pb_model.hide()
             self.btn_load_model.setEnabled(True)
-
-    # ── configuración ─────────────────────────────────────────────────────────
-    def _browse_output_dir(self):
-        path = QFileDialog.getExistingDirectory(self, "Seleccionar carpeta de salida")
-        if path:
-            self._output_dir = path
-            short = Path(path).name
-            self.btn_out_dir.setText(f"DIR: ./{short}")
-            self.statusBar().showMessage(f"Directorio de salida: {path}")
 
     # ── cámara ────────────────────────────────────────────────────────────────
     def _toggle_camera(self):
