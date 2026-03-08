@@ -7,7 +7,7 @@
 ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝    ╚══════╝╚══════╝ ╚═════╝
 
 SAM Film Noir — Segment Anything, cinematically.
-# Version_1.2
+# Version_1.3
 
 INSTALACIÓN:
     pip install PyQt5 torch torchvision segment-anything opencv-python Pillow numpy
@@ -247,6 +247,61 @@ class SAMService:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
+#  LOGIC — CAMERA SERVICE (SOLID: SRP)
+# ══════════════════════════════════════════════════════════════════════════════
+class CameraService(QWidget):
+    """Servicio para gestión de cámara web y captura de frames."""
+    frame_ready = pyqtSignal(np.ndarray)
+    error_occurred = pyqtSignal(str)
+
+    def __init__(self, camera_index=0):
+        super().__init__()
+        self.camera_index = camera_index
+        self.cap = None
+        self._is_running = False
+        self._timer = QTimer()
+        self._timer.timeout.connect(self._read_frame)
+
+    @property
+    def is_active(self) -> bool:
+        return self._is_running
+
+    def start(self):
+        if self._is_running: return
+        
+        # Intentar abrir cámara (backend default)
+        self.cap = cv2.VideoCapture(self.camera_index)
+        if not self.cap.isOpened():
+            # Fallback a V4L2 si falla
+            self.cap = cv2.VideoCapture(self.camera_index, cv2.CAP_V4L2)
+        
+        if not self.cap.isOpened():
+            self.error_occurred.emit(f"No se pudo abrir la cámara {self.camera_index}")
+            return
+
+        self._is_running = True
+        self._timer.start(30)  # ~33 FPS
+
+    def stop(self):
+        self._is_running = False
+        self._timer.stop()
+        if self.cap:
+            self.cap.release()
+            self.cap = None
+
+    def _read_frame(self):
+        if self.cap and self._is_running:
+            ret, frame = self.cap.read()
+            if ret:
+                # Convertir BGR a RGB para Qt/SAM
+                frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                self.frame_ready.emit(frame_rgb)
+            else:
+                # Si falla lectura, no detener, solo notificar o reintentar
+                pass
+
+
+# ══════════════════════════════════════════════════════════════════════════════
 #  CANVAS — Lienzo interactivo
 # ══════════════════════════════════════════════════════════════════════════════
 class ImageCanvas(QLabel):
@@ -278,7 +333,7 @@ class ImageCanvas(QLabel):
 
         # Opciones visuales
         self.mask_alpha    = 0.45
-        self.mask_color    = np.array([232, 200, 74], dtype=np.uint8)   # amber
+        self.mask_color    = np.array([30, 144, 255], dtype=np.uint8)   # SAM blue
         self.show_mask     = True
         self.show_points   = True
 
@@ -288,6 +343,15 @@ class ImageCanvas(QLabel):
         if img_bgr is None: return
         self._original_image = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
         self.clear_prompts()
+        self._update_display()
+
+    def set_image_from_array(self, image_rgb: np.ndarray):
+        """Establece la imagen directamente desde un array RGB."""
+        self._original_image = image_rgb.copy()
+        # No limpiamos prompts aquí para permitir 'live segmentation' en el futuro
+        # pero para captura simple, limpiamos si cambia drásticamente?
+        # Por ahora asumimos modo "viewfinder" que no guarda estado entre frames
+        self._mask = None # Limpiar máscara anterior
         self._update_display()
 
     def clear_prompts(self):
@@ -528,15 +592,22 @@ class SAMFilmApp(QMainWindow):
         self.setMinimumSize(1100, 720)
         self.setAcceptDrops(True)
 
-        self.service:   SAMService | None = None
-        self._worker:   SAMWorker  | None = None
+        self.service:   SAMService    | None = None
+        self.cam_svc:   CameraService | None = None
+        self._worker:   SAMWorker     | None = None
         self._score:    float = 0.0
         self._model_path = model_path
         self._auto_segment = False
+        self._output_dir = os.path.abspath("./img")
 
         self._build_ui()
         self.setStyleSheet(STYLESHEET)
         self._check_sam_installation()
+        
+        # Inicializar servicio de cámara
+        self.cam_svc = CameraService()
+        self.cam_svc.frame_ready.connect(self._on_camera_frame)
+        self.cam_svc.error_occurred.connect(self._on_camera_error)
 
         if model_path:
             QTimer.singleShot(200, lambda: self._load_model(model_path))
@@ -586,17 +657,33 @@ class SAMFilmApp(QMainWindow):
         gm_lay.addWidget(self.pb_model)
         lv.addWidget(grp_model)
 
-        # imagen
-        grp_img = QGroupBox("IMAGEN")
+        # imagen / cámara
+        grp_img = QGroupBox("FUENTE DE IMAGEN")
         gi_lay = QVBoxLayout(grp_img)
-        self.btn_open = QPushButton("[ ABRIR IMAGEN ]")
+        
+        self.btn_open = QPushButton("[ ABRIR ARCHIVO ]")
         self.btn_open.setObjectName("primary")
         self.btn_open.clicked.connect(self._open_image)
+        
+        self.btn_camera = QPushButton("[ 📷 INICIAR CÁMARA ]")
+        self.btn_camera.clicked.connect(self._toggle_camera)
+        
         self.lbl_imginfo = QLabel("—")
         self.lbl_imginfo.setStyleSheet(f"color:{PALETTE['text_dim']}; font-size:10px;")
+        
         gi_lay.addWidget(self.btn_open)
+        gi_lay.addWidget(self.btn_camera)
         gi_lay.addWidget(self.lbl_imginfo)
         lv.addWidget(grp_img)
+        
+        # directorio salida
+        grp_out = QGroupBox("SALIDA")
+        go_lay = QVBoxLayout(grp_out)
+        self.btn_out_dir = QPushButton(f"DIR: ./img")
+        self.btn_out_dir.setStyleSheet(f"text-align:left; font-size:10px; color:{PALETTE['text_dim']};")
+        self.btn_out_dir.clicked.connect(self._browse_output_dir)
+        go_lay.addWidget(self.btn_out_dir)
+        lv.addWidget(grp_out)
 
         # modo de interacción
         grp_mode = QGroupBox("MODO DE SELECCIÓN")
@@ -630,16 +717,10 @@ class SAMFilmApp(QMainWindow):
         self.sld_alpha.setValue(45)
         self.sld_alpha.valueChanged.connect(self._on_alpha_changed)
 
-        lbl_color = QLabel("Color máscara")
-        self.combo_color = QComboBox()
-        self.combo_color.addItems(["Amber (cine)", "Azul frío", "Rojo sangre", "Verde"])
-        self.combo_color.currentIndexChanged.connect(self._on_color_changed)
         gv_lay.addWidget(self.chk_mask)
         gv_lay.addWidget(self.chk_points)
         gv_lay.addWidget(lbl_alpha)
         gv_lay.addWidget(self.sld_alpha)
-        gv_lay.addWidget(lbl_color)
-        gv_lay.addWidget(self.combo_color)
         lv.addWidget(grp_vis)
 
         # score
@@ -752,6 +833,41 @@ class SAMFilmApp(QMainWindow):
             self.pb_model.hide()
             self.btn_load_model.setEnabled(True)
 
+    # ── configuración ─────────────────────────────────────────────────────────
+    def _browse_output_dir(self):
+        path = QFileDialog.getExistingDirectory(self, "Seleccionar carpeta de salida")
+        if path:
+            self._output_dir = path
+            short = Path(path).name
+            self.btn_out_dir.setText(f"DIR: ./{short}")
+            self.statusBar().showMessage(f"Directorio de salida: {path}")
+
+    # ── cámara ────────────────────────────────────────────────────────────────
+    def _toggle_camera(self):
+        if self.cam_svc.is_active:
+            self.cam_svc.stop()
+            self.btn_camera.setText("[ 📷 INICIAR CÁMARA ]")
+            self.btn_open.setEnabled(True)
+            self.statusBar().showMessage("Cámara detenida. Frame capturado.")
+            self._update_ui_state()
+        else:
+            self.cam_svc.start()
+            self.btn_camera.setText("[ ⏹ DETENER / CAPTURAR ]")
+            self.btn_open.setEnabled(False)
+            self.statusBar().showMessage("Cámara activa. Presiona DETENER para capturar.")
+
+    def _on_camera_frame(self, frame: np.ndarray):
+        """Recibe frames del servicio de cámara."""
+        self.canvas.set_image_from_array(frame)
+        h, w = frame.shape[:2]
+        self.lbl_imginfo.setText(f"CAM LIVE\n{w}×{h} px")
+
+    def _on_camera_error(self, msg: str):
+        self.statusBar().showMessage(f"Error cámara: {msg}")
+        self.cam_svc.stop()
+        self.btn_camera.setText("[ 📷 INICIAR CÁMARA ]")
+        self.btn_open.setEnabled(True)
+
     # ── abrir imagen ──────────────────────────────────────────────────────────
     def _open_image(self):
         path, _ = QFileDialog.getOpenFileName(
@@ -857,17 +973,6 @@ class SAMFilmApp(QMainWindow):
 
     def _on_alpha_changed(self, val: int):
         self.canvas.mask_alpha = val / 100.0
-        if self.canvas.mask is not None:
-            self.canvas._update_display()
-
-    def _on_color_changed(self, idx: int):
-        colors = [
-            np.array([232, 200, 74],  dtype=np.uint8),  # amber
-            np.array([74,  154, 222], dtype=np.uint8),  # blue
-            np.array([192,  57,  43], dtype=np.uint8),  # red
-            np.array([ 46, 204, 113], dtype=np.uint8),  # green
-        ]
-        self.canvas.mask_color = colors[idx]
         if self.canvas.mask is not None:
             self.canvas._update_display()
 
