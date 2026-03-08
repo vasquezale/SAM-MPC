@@ -7,7 +7,7 @@
 ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝    ╚══════╝╚══════╝ ╚═════╝
 
 SAM Film Noir — Segment Anything, cinematically.
-# Version_1.5
+# Version_1.6
 # Author: Fabian (code-assisted by Gemini)
 
 INSTALACIÓN:
@@ -205,15 +205,27 @@ QFrame#separator {{ background: {PALETTE['border']}; max-height: 1px; }}
 #  LOGIC — SAM SERVICE (SOLID: SRP/DIP)
 # ══════════════════════════════════════════════════════════════════════════════
 class SAMService:
-    """Clase de servicio que encapsula todas las operaciones con el modelo SAM."""
+    """
+    Clase de servicio que encapsula todas las operaciones con el modelo SAM.
+    Sigue el principio de Responsabilidad Única (SRP), separando la lógica
+    de inferencia de la interfaz gráfica.
+    """
 
     def __init__(self, model_path: str, device: str = "cpu"):
+        """
+        Inicializa el servicio cargando el modelo SAM.
+        :param model_path: Ruta al archivo .pth del checkpoint.
+        :param device: Dispositivo de cómputo ('cuda' o 'cpu').
+        """
         self.model_path = model_path
         self.device = device
         self.predictor = self._initialize_predictor()
 
     def _initialize_predictor(self) -> SamPredictor:
-        """Configura e instancia el predictor de SAM."""
+        """
+        Configura e instancia el predictor de SAM detectando el tipo de arquitectura
+        (Base, Large, Huge) automáticamente a partir del nombre del archivo.
+        """
         fname = Path(self.model_path).stem.lower()
         if "vit_h" in fname:
             mtype = "vit_h"
@@ -222,12 +234,19 @@ class SAMService:
         else:
             mtype = "vit_b"
 
+        # Cargar modelo desde el registro oficial de SAM
         sam = sam_model_registry[mtype](checkpoint=self.model_path)
         sam.to(device=self.device)
         return SamPredictor(sam)
 
     def predict(self, image: np.ndarray, points: list, labels: list, box: np.ndarray = None):
-        """Ejecuta la inferencia y devuelve la mejor máscara."""
+        """
+        Ejecuta la inferencia sobre una imagen dada y devuelve la máscara con mayor score.
+        :param image: Array RGB de la imagen.
+        :param points: Lista de coordenadas (x, y).
+        :param labels: Lista de tipos (1=pos, 0=neg).
+        :param box: Bounding box opcional [x1, y1, x2, y2].
+        """
         self.predictor.set_image(image)
 
         kw = {}
@@ -237,10 +256,11 @@ class SAMService:
         if box is not None:
             kw["box"] = np.array(box)
 
+        # Inferencia multinivel para obtener la mejor segmentación posible
         masks, scores, _ = self.predictor.predict(**kw, multimask_output=True)
         best_idx = int(np.argmax(scores))
 
-        # Liberar memoria de GPU preventivamente
+        # Liberar memoria de GPU para evitar fragmentación en tarjetas con poca VRAM
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
@@ -251,7 +271,10 @@ class SAMService:
 #  LOGIC — CAMERA SERVICE (SOLID: SRP)
 # ══════════════════════════════════════════════════════════════════════════════
 class CameraService(QObject):
-    """Servicio para gestión de cámara web y captura de frames."""
+    """
+    Servicio dedicado a la gestión del stream de video usando OpenCV.
+    Hereda de QObject para permitir comunicación vía señales en hilos secundarios.
+    """
     frame_ready = pyqtSignal(np.ndarray)
     error_occurred = pyqtSignal(str)
 
@@ -260,6 +283,7 @@ class CameraService(QObject):
         self.camera_index = camera_index
         self.cap = None
         self._is_running = False
+        # El timer actúa como el 'reloj' del stream (~30Hz)
         self._timer = QTimer()
         self._timer.timeout.connect(self._read_frame)
 
@@ -268,12 +292,13 @@ class CameraService(QObject):
         return self._is_running
 
     def start(self):
+        """Inicializa la captura de video."""
         if self._is_running: return
         
-        # Intentar abrir cámara (backend default)
+        # Intenta abrir cámara con backend default
         self.cap = cv2.VideoCapture(self.camera_index)
         if not self.cap.isOpened():
-            # Fallback a V4L2 si falla
+            # Fallback a V4L2 en Linux si el backend default falla
             self.cap = cv2.VideoCapture(self.camera_index, cv2.CAP_V4L2)
         
         if not self.cap.isOpened():
@@ -281,9 +306,10 @@ class CameraService(QObject):
             return
 
         self._is_running = True
-        self._timer.start(30)  # ~33 FPS
+        self._timer.start(30)  # Frecuencia de actualización de ~33ms per frame
 
     def stop(self):
+        """Detiene el stream y libera el hardware de la cámara."""
         self._is_running = False
         self._timer.stop()
         if self.cap:
@@ -291,22 +317,25 @@ class CameraService(QObject):
             self.cap = None
 
     def _read_frame(self):
+        """Lectura interna de frames y conversión de espacio de color."""
         if self.cap and self._is_running:
             ret, frame = self.cap.read()
             if ret:
-                # Convertir BGR a RGB para Qt/SAM
+                # SAM y Qt esperan formato RGB, OpenCV entrega BGR por defecto
                 frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 self.frame_ready.emit(frame_rgb)
-            else:
-                # Si falla lectura, no detener, solo notificar o reintentar
-                pass
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  CANVAS — Lienzo interactivo
 # ══════════════════════════════════════════════════════════════════════════════
 class ImageCanvas(QLabel):
-    """Widget que renderiza la imagen y captura interacciones del usuario."""
+    """
+    Widget basado en QLabel que renderiza la imagen y gestiona la interacción
+    espacial del usuario (clics para puntos y arrastre para cajas).
+    Realiza conversiones de coordenadas entre el espacio del widget (UI)
+    y el espacio de píxeles de la imagen original.
+    """
 
     pointAdded    = pyqtSignal(int, int, bool)   # x, y, positive
     boxDrawn      = pyqtSignal(int, int, int, int)  # x1,y1,x2,y2
@@ -320,27 +349,29 @@ class ImageCanvas(QLabel):
         self.setMouseTracking(True)
         self.setCursor(Qt.CrossCursor)
 
-        # Estado
-        self._original_image: np.ndarray | None = None   # RGB numpy
-        self._display_pixmap: QPixmap | None      = None
-        self._mask: np.ndarray | None             = None  # bool HxW
-        self._points_pos: list[tuple[int,int]]    = []    # coords imagen
-        self._points_neg: list[tuple[int,int]]    = []
-        self._box: tuple[int,int,int,int] | None  = None  # imagen coords
-        self._ignore_box: tuple[int,int,int,int] | None = None
-        self._mode: str = "point"   # "point" | "box" | "negpoint" | "ignore"
+        # Estado de datos
+        self._original_image: np.ndarray | None = None   # Imagen en RGB (H, W, 3)
+        self._display_pixmap: QPixmap | None      = None # Pixmap base para dibujo
+        self._mask: np.ndarray | None             = None # Máscara booleana (H, W)
+        self._points_pos: list[tuple[int,int]]    = []   # Puntos positivos SAM
+        self._points_neg: list[tuple[int,int]]    = []   # Puntos negativos SAM
+        self._box: tuple[int,int,int,int] | None  = None # Bounding box objeto
+        self._ignore_box: tuple[int,int,int,int] | None = None # Área gris 128
+        
+        # Estado de UI
+        self._mode: str = "point"   # Modo actual: "point" | "box" | "negpoint" | "ignore"
         self._drawing_box: bool = False
         self._box_start: QPoint | None = None
         self._box_end:   QPoint | None = None
 
-        # Opciones visuales
+        # Configuración visual
         self.mask_alpha    = 0.45
-        self.mask_color    = np.array([30, 144, 255], dtype=np.uint8)   # SAM blue
+        self.mask_color    = np.array([30, 144, 255], dtype=np.uint8)   # Azul SAM
         self.show_mask     = True
         self.show_points   = True
 
     def load_image(self, path: str):
-        """Carga imagen y reinicia estado."""
+        """Lee imagen de disco y resetea el estado de anotación."""
         img_bgr = cv2.imread(path)
         if img_bgr is None: return
         self._original_image = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
@@ -348,16 +379,13 @@ class ImageCanvas(QLabel):
         self._update_display()
 
     def set_image_from_array(self, image_rgb: np.ndarray):
-        """Establece la imagen directamente desde un array RGB."""
+        """Establece la imagen directamente desde memoria (feed de cámara)."""
         self._original_image = image_rgb.copy()
-        # No limpiamos prompts aquí para permitir 'live segmentation' en el futuro
-        # pero para captura simple, limpiamos si cambia drásticamente?
-        # Por ahora asumimos modo "viewfinder" que no guarda estado entre frames
-        self._mask = None # Limpiar máscara anterior
+        self._mask = None # Resetear máscara al cambiar frame
         self._update_display()
 
     def clear_prompts(self):
-        """Limpia puntos, cajas y máscara."""
+        """Limpia todas las anotaciones manuales y resultados de segmentación."""
         self._points_pos = []
         self._points_neg = []
         self._box = None
@@ -366,38 +394,45 @@ class ImageCanvas(QLabel):
         self._update_display()
 
     def set_mode(self, mode: str):
+        """Cambia el modo de interacción del cursor."""
         self._mode = mode
 
     def set_mask(self, mask: np.ndarray):
+        """Recibe y almacena el resultado de la inferencia de SAM."""
         self._mask = mask
         self._update_display()
 
     # ── lógica de dibujo ──────────────────────────────────────────────────────
     def _img_rect(self) -> QRect:
-        """Calcula el QRect donde realmente se dibuja la imagen dentro del Label."""
+        """Obtiene el rectángulo ocupado por el Pixmap dentro del Label centrado."""
         if self.pixmap() is None: return QRect()
         return self.pixmap().rect()
 
     def _widget_to_image(self, wx, wy) -> tuple[int, int] | None:
-        """Convierte coordenadas del widget a coordenadas de píxel de la imagen."""
-        if self._original_image is None: return None
+        """
+        Mapea coordenadas de pantalla (widget) a píxeles de la imagen original,
+        teniendo en cuenta el escalado 'KeepAspectRatio' y el centrado.
+        """
+        if self._original_image is None or self.pixmap() is None: return None
         
         pw, ph = self.pixmap().width(), self.pixmap().height()
         lw, lh = self.width(), self.height()
         
-        # offset por alineación centrada
+        # Calcular márgenes del centrado
         ox = (lw - pw) // 2
         oy = (lh - ph) // 2
         
+        # Conversión proporcional
         ix = int((wx - ox) * self._original_image.shape[1] / pw)
         iy = int((wy - oy) * self._original_image.shape[0] / ph)
         
+        # Validar límites
         if 0 <= ix < self._original_image.shape[1] and 0 <= iy < self._original_image.shape[0]:
             return ix, iy
         return None
 
     def _image_to_widget(self, ix, iy) -> QPoint:
-        """Inverso de widget_to_image."""
+        """Transformación inversa: de píxel de imagen a posición en el widget."""
         pw, ph = self.pixmap().width(), self.pixmap().height()
         lw, lh = self.width(), self.height()
         ox, oy = (lw - pw) // 2, (lh - ph) // 2
@@ -407,33 +442,43 @@ class ImageCanvas(QLabel):
         return QPoint(wx, wy)
 
     def _update_display(self):
+        """
+        Corazón del renderizado: compone la imagen base, la máscara semitransparente,
+        los puntos SAM y las cajas de selección (Objeto e Ignore).
+        """
         if self._original_image is None: return
         
         h, w = self._original_image.shape[:2]
+        # Crear imagen base para Qt
         qimg = QImage(self._original_image.data, w, h, 3*w, QImage.Format_RGB888)
         base_pixmap = QPixmap.fromImage(qimg)
         
-        # Escalar al tamaño del widget manteniendo aspecto
+        # Escalar dinámicamente al tamaño actual de la ventana
         scaled = base_pixmap.scaled(self.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
         self._display_pixmap = scaled.copy()
         
-        # Capa de Máscara
+        # --- Capa 1: Máscara SAM (Alpha Blending) ---
         if self.show_mask and self._mask is not None:
+            # Crear overlay RGBA
             mask_overlay = np.zeros((h, w, 4), dtype=np.uint8)
             mask_overlay[self._mask] = [*self.mask_color, int(255 * self.mask_alpha)]
             qmask = QImage(mask_overlay.data, w, h, 4*w, QImage.Format_RGBA8888)
             
             painter = QPainter(scaled)
-            painter.drawPixmap(0, 0, QPixmap.fromImage(qmask).scaled(scaled.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            # Pintar máscara escalada sobre la imagen base
+            painter.drawPixmap(0, 0, QPixmap.fromImage(qmask).scaled(
+                scaled.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
             painter.end()
 
-        # Pintar puntos y box encima
+        # --- Capa 2: Gráficos Vectoriales (Puntos y Cajas) ---
         painter = QPainter(scaled)
         painter.setRenderHint(QPainter.Antialiasing)
 
         if self.show_points:
+            # Dibujar puntos de prompt
             for px, py in self._points_pos:
                 wp = self._image_to_widget(px, py)
+                # Offset para alinear con el pixmap interno
                 rp = QPoint(wp.x() - self._img_rect().x(), wp.y() - self._img_rect().y())
                 self._draw_point(painter, rp, positive=True)
             for px, py in self._points_neg:
@@ -441,35 +486,31 @@ class ImageCanvas(QLabel):
                 rp = QPoint(wp.x() - self._img_rect().x(), wp.y() - self._img_rect().y())
                 self._draw_point(painter, rp, positive=False)
 
+        # Dibujar Bounding Box principal (Azul)
         if self._box is not None:
             bx1,by1,bx2,by2 = self._box
-            wp1 = self._image_to_widget(bx1, by1)
-            wp2 = self._image_to_widget(bx2, by2)
-            r   = self._img_rect()
-            rect = QRect(
-                wp1.x()-r.x(), wp1.y()-r.y(),
-                wp2.x()-wp1.x(), wp2.y()-wp1.y()
-            )
-            pen = QPen(QColor(PALETTE['accent_blue']), 2, Qt.DashLine)
-            painter.setPen(pen)
+            wp1, wp2 = self._image_to_widget(bx1, by1), self._image_to_widget(bx2, by2)
+            r = self._img_rect()
+            rect = QRect(wp1.x()-r.x(), wp1.y()-r.y(), wp2.x()-wp1.x(), wp2.y()-wp1.y())
+            painter.setPen(QPen(QColor(PALETTE['accent_blue']), 2, Qt.DashLine))
             painter.setBrush(Qt.NoBrush)
             painter.drawRect(rect)
 
+        # Dibujar Caja de Ignorar (Gris - Valor 128)
         if self._ignore_box is not None:
             bx1, by1, bx2, by2 = self._ignore_box
-            wp1 = self._image_to_widget(bx1, by1)
-            wp2 = self._image_to_widget(bx2, by2)
+            wp1, wp2 = self._image_to_widget(bx1, by1), self._image_to_widget(bx2, by2)
             r = self._img_rect()
             rect = QRect(wp1.x()-r.x(), wp1.y()-r.y(), wp2.x()-wp1.x(), wp2.y()-wp1.y())
-            pen = QPen(QColor(128, 128, 128), 2, Qt.DashLine)
-            painter.setPen(pen)
-            painter.setBrush(QBrush(QColor(128, 128, 128, 40)))
+            painter.setPen(QPen(QColor(128, 128, 128), 2, Qt.DashLine))
+            painter.setBrush(QBrush(QColor(128, 128, 128, 40))) # Sombreado gris
             painter.drawRect(rect)
 
         painter.end()
         self.setPixmap(scaled)
 
     def _draw_point(self, p: QPainter, pt: QPoint, positive: bool):
+        """Dibuja un icono de punto (cruz para positivo, guion para negativo)."""
         color = QColor(PALETTE['accent_amber']) if positive else QColor(PALETTE['accent_red'])
         p.setPen(QPen(Qt.black, 1))
         p.setBrush(QBrush(color))
@@ -575,7 +616,10 @@ class ImageCanvas(QLabel):
 #  WORKER — Inferencia en background (SOLID: SRP)
 # ══════════════════════════════════════════════════════════════════════════════
 class SAMWorker(QThread):
-    """Hilo de ejecución para no bloquear la interfaz durante la inferencia."""
+    """
+    Hilo de ejecución secundario para realizar la inferencia de SAM sin congelar
+    la interfaz de usuario (GUI). Comunicación mediante señales seguras.
+    """
     mask_ready = pyqtSignal(np.ndarray, float)
     error_occurred = pyqtSignal(str)
 
@@ -585,13 +629,16 @@ class SAMWorker(QThread):
         self.data = data
 
     def run(self):
+        """Método ejecutado en el hilo secundario."""
         try:
+            # Delegar la inferencia al servicio lógico
             mask, score = self.service.predict(
                 self.data['image'],
                 self.data['pos_pts'] + self.data['neg_pts'],
                 ([1]*len(self.data['pos_pts'])) + ([0]*len(self.data['neg_pts'])),
                 np.array(self.data['box']) if self.data['box'] is not None else None
             )
+            # Notificar resultado a la UI
             self.mask_ready.emit(mask, score)
         except Exception as ex:
             self.error_occurred.emit(str(ex))
@@ -601,14 +648,19 @@ class SAMWorker(QThread):
 #  VENTANA PRINCIPAL
 # ══════════════════════════════════════════════════════════════════════════════
 class SAMFilmApp(QMainWindow):
-    """Ventana principal de la aplicación SAM Film Noir."""
+    """
+    Orquestador principal de la aplicación.
+    Gestiona la composición de la UI, la conexión entre servicios (SAM, Cámara)
+    y el flujo de trabajo del usuario (Captura -> Segmentación -> Exportación).
+    """
 
     def __init__(self, model_path: str | None = None):
         super().__init__()
         self.setWindowTitle("SAM SEG — Film Noir Edition")
         self.setMinimumSize(1100, 720)
-        self.setAcceptDrops(True)
+        self.setAcceptDrops(True) # Permitir arrastrar archivos a la ventana
 
+        # Servicios y estado
         self.service:   SAMService    | None = None
         self.cam_svc:   CameraService | None = None
         self._worker:   SAMWorker     | None = None
@@ -619,24 +671,26 @@ class SAMFilmApp(QMainWindow):
         self._build_ui()
         self.setStyleSheet(STYLESHEET)
         self._check_sam_installation()
-        
-        # Inicializar servicio de cámara
+
+        # Inicialización del servicio de cámara (OpenCV)
         self.cam_svc = CameraService()
         self.cam_svc.frame_ready.connect(self._on_camera_frame)
         self.cam_svc.error_occurred.connect(self._on_camera_error)
 
+        # Cargar modelo inicial si se pasó por argumento
         if model_path:
             QTimer.singleShot(200, lambda: self._load_model(model_path))
 
-    # ── UI ────────────────────────────────────────────────────────────────────
+    # ── UI Construction ───────────────────────────────────────────────────────
     def _build_ui(self):
+        """Construye la disposición jerárquica de widgets (Layouts)."""
         central = QWidget()
         self.setCentralWidget(central)
         root = QHBoxLayout(central)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        # ── panel izquierdo ──────────────────────────────────────────────────
+        # --- Panel de Control (Izquierdo) ---
         left = QWidget()
         left.setFixedWidth(270)
         left.setStyleSheet(f"background:{PALETTE['panel']}; border-right: 1px solid {PALETTE['border']};")
@@ -644,7 +698,7 @@ class SAMFilmApp(QMainWindow):
         lv.setContentsMargins(16, 16, 16, 16)
         lv.setSpacing(12)
 
-        # título
+        # Encabezado Cinematográfico
         title = QLabel("SAM SEG")
         title.setObjectName("title")
         title.setAlignment(Qt.AlignCenter)
@@ -657,7 +711,7 @@ class SAMFilmApp(QMainWindow):
         sep = QFrame(); sep.setObjectName("separator"); sep.setFrameShape(QFrame.HLine)
         lv.addWidget(sep)
 
-        # modelo
+        # Sección de Modelo
         grp_model = QGroupBox("MODELO SAM")
         gm_lay = QVBoxLayout(grp_model)
         self.lbl_model = QLabel("Sin cargar")
@@ -666,33 +720,29 @@ class SAMFilmApp(QMainWindow):
         self.btn_load_model = QPushButton("[ CARGAR MODELO ]")
         self.btn_load_model.clicked.connect(self._browse_model)
         self.pb_model = QProgressBar()
-        self.pb_model.setRange(0,0)
+        self.pb_model.setRange(0,0) # Modo indeterminado
         self.pb_model.hide()
         gm_lay.addWidget(self.lbl_model)
         gm_lay.addWidget(self.btn_load_model)
         gm_lay.addWidget(self.pb_model)
         lv.addWidget(grp_model)
 
-        # imagen / cámara
+        # Sección de Adquisición (FR-1)
         grp_img = QGroupBox("FUENTE DE IMAGEN")
         gi_lay = QVBoxLayout(grp_img)
-        
         self.btn_open = QPushButton("[ ABRIR ARCHIVO ]")
         self.btn_open.setObjectName("primary")
         self.btn_open.clicked.connect(self._open_image)
-        
         self.btn_camera = QPushButton("[ 📷 INICIAR CÁMARA ]")
         self.btn_camera.clicked.connect(self._toggle_camera)
-        
         self.lbl_imginfo = QLabel("—")
         self.lbl_imginfo.setStyleSheet(f"color:{PALETTE['text_dim']}; font-size:10px;")
-        
         gi_lay.addWidget(self.btn_open)
         gi_lay.addWidget(self.btn_camera)
         gi_lay.addWidget(self.lbl_imginfo)
         lv.addWidget(grp_img)
 
-        # modo de interacción
+        # Sección de Interacción (Modos SAM e Ignore)
         grp_mode = QGroupBox("MODO DE SELECCIÓN")
         gmo_lay = QVBoxLayout(grp_mode)
         self.combo_mode = QComboBox()
@@ -710,7 +760,7 @@ class SAMFilmApp(QMainWindow):
         gmo_lay.addWidget(self.chk_auto)
         lv.addWidget(grp_mode)
 
-        # opciones de visualización
+        # Opciones de Visualización
         grp_vis = QGroupBox("VISUALIZACIÓN")
         gv_lay = QVBoxLayout(grp_vis)
         self.chk_mask  = QCheckBox("Mostrar máscara")
@@ -724,14 +774,13 @@ class SAMFilmApp(QMainWindow):
         self.sld_alpha.setRange(0, 100)
         self.sld_alpha.setValue(45)
         self.sld_alpha.valueChanged.connect(self._on_alpha_changed)
-
         gv_lay.addWidget(self.chk_mask)
         gv_lay.addWidget(self.chk_points)
         gv_lay.addWidget(lbl_alpha)
         gv_lay.addWidget(self.sld_alpha)
         lv.addWidget(grp_vis)
 
-        # score
+        # Score de Confianza
         grp_score = QGroupBox("CONFIANZA")
         gs_lay = QVBoxLayout(grp_score)
         self.lbl_score = QLabel("—")
@@ -742,13 +791,13 @@ class SAMFilmApp(QMainWindow):
 
         lv.addStretch()
 
-        # ── panel central ─────────────────────────────────────────────────────
+        # --- Panel Central (Lienzo) ---
         center = QWidget()
         cv = QVBoxLayout(center)
         cv.setContentsMargins(0, 0, 0, 0)
         cv.setSpacing(0)
 
-        # toolbar
+        # Toolbar Superior
         toolbar = QWidget()
         toolbar.setFixedHeight(46)
         toolbar.setStyleSheet(f"background:{PALETTE['bg_secondary']}; border-bottom:1px solid {PALETTE['border']};")
@@ -781,6 +830,7 @@ class SAMFilmApp(QMainWindow):
         tl.addStretch()
         tl.addWidget(self.pb_inference)
 
+        # El Canvas Interactivo
         self.canvas = ImageCanvas()
         self.canvas.setAcceptDrops(True)
         self.canvas.pointAdded.connect(self._on_point_added)
@@ -789,18 +839,17 @@ class SAMFilmApp(QMainWindow):
         cv.addWidget(toolbar)
         cv.addWidget(self.canvas)
 
-        # splitter
         root.addWidget(left)
         root.addWidget(center)
 
-        # status bar
+        # Status Bar para feedback instantáneo
         sb = QStatusBar()
         sb.showMessage("Listo. Carga un modelo SAM y una imagen para comenzar.")
         self.setStatusBar(sb)
 
-    # ── SAM check ─────────────────────────────────────────────────────────────
+    # ── SAM installation check ────────────────────────────────────────────────
     def _check_sam_installation(self):
-        """Verifica disponibilidad de SAM en el sistema."""
+        """Informa al usuario si las dependencias de IA están presentes."""
         if not SAM_AVAILABLE:
             self.lbl_model.setText("⚠ SAM no instalado")
             self.lbl_model.setObjectName("status_warn")
@@ -808,8 +857,9 @@ class SAMFilmApp(QMainWindow):
             self.lbl_model.setText("SAM disponible · sin modelo")
             self.lbl_model.setObjectName("status_warn")
 
-    # ── cargar modelo ─────────────────────────────────────────────────────────
+    # ── Carga de Modelo ───────────────────────────────────────────────────────
     def _browse_model(self):
+        """Abre diálogo para seleccionar checkpoint .pth."""
         path, _ = QFileDialog.getOpenFileName(
             self, "Seleccionar checkpoint SAM", "",
             "PyTorch (*.pth *.pt);;Todos (*)"
@@ -817,10 +867,9 @@ class SAMFilmApp(QMainWindow):
         if path: self._load_model(path)
 
     def _load_model(self, path: str):
-        """Carga el modelo a través del servicio SAMService."""
-        if not SAM_AVAILABLE:
-            return
-        
+        """Inicializa el SAMService. Se ejecuta en el hilo principal ya que es una carga puntual."""
+        if not SAM_AVAILABLE: return
+
         self.lbl_model.setText("Cargando modelo…")
         self.btn_load_model.setEnabled(False)
         self.pb_model.show()
@@ -828,8 +877,9 @@ class SAMFilmApp(QMainWindow):
 
         try:
             device = "cuda" if torch.cuda.is_available() else "cpu"
+            # Instanciar el servicio lógico
             self.service = SAMService(path, device=device)
-            
+
             short_name = Path(path).name
             self.lbl_model.setText(f"✓ {short_name}\n({device.upper()})")
             self.lbl_model.setObjectName("status_ok")
@@ -841,8 +891,9 @@ class SAMFilmApp(QMainWindow):
             self.pb_model.hide()
             self.btn_load_model.setEnabled(True)
 
-    # ── cámara ────────────────────────────────────────────────────────────────
+    # ── Gestión de Cámara ─────────────────────────────────────────────────────
     def _toggle_camera(self):
+        """Inicia o detiene el stream de video de OpenCV."""
         if self.cam_svc.is_active:
             self.cam_svc.stop()
             self.btn_camera.setText("[ 📷 INICIAR CÁMARA ]")
@@ -856,19 +907,21 @@ class SAMFilmApp(QMainWindow):
             self.statusBar().showMessage("Cámara activa. Presiona DETENER para capturar.")
 
     def _on_camera_frame(self, frame: np.ndarray):
-        """Recibe frames del servicio de cámara."""
+        """Slot que recibe frames desde el CameraService."""
         self.canvas.set_image_from_array(frame)
         h, w = frame.shape[:2]
         self.lbl_imginfo.setText(f"CAM LIVE\n{w}×{h} px")
 
     def _on_camera_error(self, msg: str):
+        """Manejo de errores de hardware de cámara."""
         self.statusBar().showMessage(f"Error cámara: {msg}")
         self.cam_svc.stop()
         self.btn_camera.setText("[ 📷 INICIAR CÁMARA ]")
         self.btn_open.setEnabled(True)
 
-    # ── abrir imagen ──────────────────────────────────────────────────────────
+    # ── Gestión de Archivos ───────────────────────────────────────────────────
     def _open_image(self):
+        """Abre diálogo para cargar imagen estática."""
         path, _ = QFileDialog.getOpenFileName(
             self, "Abrir imagen", "",
             "Imágenes (*.png *.jpg *.jpeg *.bmp *.tiff *.webp);;Todos (*)"
@@ -876,6 +929,7 @@ class SAMFilmApp(QMainWindow):
         if path: self._load_image(path)
 
     def _load_image(self, path: str):
+        """Carga la imagen al canvas y actualiza metadata."""
         self.canvas.load_image(path)
         img = self.canvas.image
         h, w = img.shape[:2]
@@ -883,33 +937,38 @@ class SAMFilmApp(QMainWindow):
         self._update_ui_state()
 
     def _update_ui_state(self):
-        """Actualiza la disponibilidad de botones."""
+        """Habilita/Deshabilita botones según el estado de carga de datos."""
         has_reqs = self.service is not None and self.canvas.image is not None
         self.btn_segment.setEnabled(has_reqs)
 
-    # ── modos ─────────────────────────────────────────────────────────────────
+    # ── Interacción ───────────────────────────────────────────────────────────
     def _on_mode_changed(self, idx: int):
+        """Cambia el comportamiento del ratón en el canvas."""
         modes = ["point", "negpoint", "box", "ignore"]
         self.canvas.set_mode(modes[idx])
 
-    # ── callbacks de interacción ──────────────────────────────────────────────
     def _on_point_added(self, x, y, positive):
+        """Callback ejecutado cuando el usuario hace clic en el canvas."""
         if self._auto_segment:
             self._run_segment()
 
     def _on_box_drawn(self, x1, y1, x2, y2):
+        """Callback ejecutado cuando el usuario termina de dibujar una caja."""
         if self._auto_segment:
             self._run_segment()
 
-    # ── segmentación ─────────────────────────────────────────────────────────
+    # ── Inferencia SAM ────────────────────────────────────────────────────────
     def _run_segment(self):
-        """Prepara e inicia el SAMWorker para la inferencia."""
+        """
+        Inicia el proceso de segmentación en un hilo secundario.
+        Prepara el diccionario de datos 'prompts' para el Worker.
+        """
         if self.service is None or self.canvas.image is None:
             return
-        
+
         pos, neg = self.canvas.points
         if not pos and not neg and self.canvas.box is None:
-            return
+            return # Nada que segmentar
 
         self.btn_segment.setEnabled(False)
         self.pb_inference.show()
@@ -921,70 +980,94 @@ class SAMFilmApp(QMainWindow):
             'box':     self.canvas.box
         }
 
+        # Lanzar el hilo de trabajo (Worker)
         self._worker = SAMWorker(self.service, data)
         self._worker.mask_ready.connect(self._on_mask_ready)
         self._worker.error_occurred.connect(self._on_sam_error)
         self._worker.start()
 
     def _on_mask_ready(self, mask: np.ndarray, score: float):
-        """Actualiza el canvas con la nueva máscara."""
+        """Slot que recibe la máscara calculada desde el Worker."""
         self.canvas.set_mask(mask)
         self._score = score
         pct = int(score * 100)
         self.lbl_score.setText(f"{pct}%")
-        
-        # Color según confianza
+
+        # Color dinámico según la confianza del modelo
         color = PALETTE['green_ok'] if pct > 80 else PALETTE['accent_amber'] if pct > 50 else PALETTE['accent_red']
         self.lbl_score.setStyleSheet(f"font-size:28px; color:{color}; letter-spacing:3px;")
-        
+
         self.pb_inference.hide()
         self.btn_segment.setEnabled(True)
 
     def _on_sam_error(self, msg: str):
-        """Maneja errores de inferencia."""
+        """Slot para manejar excepciones ocurridas durante la inferencia."""
         QMessageBox.critical(self, "Error SAM", msg)
         self.pb_inference.hide()
         self.btn_segment.setEnabled(True)
 
-    # ── limpiar ───────────────────────────────────────────────────────────────
-    def _clear_prompts(self):
-        self.canvas.clear_prompts()
-        self.lbl_score.setText("—")
-        self.lbl_score.setStyleSheet(f"font-size:22px; color:{PALETTE['accent_amber']}; letter-spacing:3px;")
-
-    # ── exportar ──────────────────────────────────────────────────────────────
+    # ── Exportación (FR-2) ────────────────────────────────────────────────────
     def _export_mask(self):
+        """
+        Guarda la máscara final en disco cumpliendo los requisitos FR-2.1, 2.2 y 2.3.
+        Valores: 255 (Objeto), 0 (Fondo), 128 (Ignorar).
+        """
         mask = self.canvas.mask
         if mask is None:
-            QMessageBox.information(self, "Sin máscara", "Primero genera una máscara.")
+            QMessageBox.information(self, "Sin máscara", "Primero genera una máscara con clics.")
             return
-        
-        path, _ = QFileDialog.getSaveFileName(self, "Guardar máscara", "mascara.png", "PNG (*.png)")
+
+        path, _ = QFileDialog.getSaveFileName(self, "Guardar máscara 8-bit", "mascara.png", "PNG (*.png)")
         if path:
-            # Convertir máscara de SAM (bool) a uint8 (0, 255)
+            # 1. Convertir máscara binaria de SAM a uint8 (Objeto=255, Fondo=0)
             final_mask = (mask * 255).astype(np.uint8)
-            
-            # Aplicar área a ignorar (valor 128) si existe
+
+            # 2. Aplicar área a ignorar (Valor 128) si el usuario definió una caja
             ibox = self.canvas._ignore_box
             if ibox is not None:
                 x1, y1, x2, y2 = ibox
                 final_mask[y1:y2, x1:x2] = 128
-                
+
+            # Guardar usando Pillow para asegurar formato 8-bit grayscale
             mask_img = Image.fromarray(final_mask)
             mask_img.save(path)
-            self.statusBar().showMessage(f"Máscara exportada (con valor 128 si aplica): {path}")
+            self.statusBar().showMessage(f"Máscara exportada: {path}")
 
-    # ── opciones de visualización ─────────────────────────────────────────────
+    # ── Miscelánea ────────────────────────────────────────────────────────────
+    def _clear_prompts(self):
+        """Limpia el estado visual y de datos."""
+        self.canvas.clear_prompts()
+        self.lbl_score.setText("—")
+        self.lbl_score.setStyleSheet(f"font-size:22px; color:{PALETTE['accent_amber']}; letter-spacing:3px;")
+
     def _on_vis_changed(self):
+        """Toggle para mostrar/ocultar capas visuales."""
         self.canvas.show_mask   = self.chk_mask.isChecked()
         self.canvas.show_points = self.chk_points.isChecked()
         if self.canvas.image is not None:
             self.canvas._update_display()
 
     def _on_alpha_changed(self, val: int):
+        """Ajusta la opacidad de la máscara azul."""
         self.canvas.mask_alpha = val / 100.0
         if self.canvas.mask is not None:
             self.canvas._update_display()
+
+    # ── Drag & Drop Events ────────────────────────────────────────────────────
+    def dragEnterEvent(self, e):
+        """Valida archivos al arrastrarlos a la ventana."""
+        if e.mimeData().hasUrls(): e.acceptProposedAction()
+
+    def dropEvent(self, e):
+        """Carga automáticamente modelos o imágenes según la extensión."""
+        urls = e.mimeData().urls()
+        if urls:
+            path = urls[0].toLocalFile()
+            if path.lower().endswith(('.pth','.pt')):
+                self._load_model(path)
+            elif path.lower().endswith(('.png','.jpg','.jpeg','.bmp','.tiff','.webp')):
+                self._load_image(path)
+
 
     # ── drag & drop en ventana ────────────────────────────────────────────────
     def dragEnterEvent(self, e):
