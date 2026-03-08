@@ -1,0 +1,40 @@
+# [MODULO: capture.py | v2.0]
+"""Entry point for the SAM capture application."""
+
+import sys
+import argparse
+from PyQt5.QtWidgets import QApplication
+from modules.capture.app import CaptureApp
+
+
+def main() -> None:
+    """Parse CLI arguments and launch the GUI."""
+    parser = argparse.ArgumentParser(
+        description="SAM capture Film Noir Edition",
+    )
+    parser.add_argument(
+        "--model", required=True,
+        help="Ruta al checkpoint .pth de SAM",
+    )
+    parser.add_argument(
+        "--data", default="./data",
+        help="Directorio raiz de datos",
+    )
+    parser.add_argument(
+        "--border", type=int, default=5,
+        help="Ancho del borde morfologico (px)",
+    )
+    args = parser.parse_args()
+
+    app = QApplication(sys.argv)
+    win = CaptureApp(
+        model_path=args.model,
+        data_dir=args.data,
+        border_px=args.border,
+    )
+    win.show()
+    sys.exit(app.exec_())
+
+
+if __name__ == "__main__":
+    main()
