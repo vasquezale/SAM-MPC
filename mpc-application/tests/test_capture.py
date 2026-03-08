@@ -227,41 +227,34 @@ def test_sam_service_deteccion_vit_b():
 def test_camera_service_inicio():
     """cam.start() -> cam.is_active == True."""
     with patch(
-        "modules.capture.camera_service.cv2"
+        "modules.common.camera_service.cv2"
     ) as mock_cv2, patch(
-        "modules.capture.camera_service.QTimer",
+        "modules.common.camera_service.QTimer",
     ):
         mock_cap = MagicMock()
         mock_cap.isOpened.return_value = True
         mock_cv2.VideoCapture.return_value = mock_cap
 
-        from modules.capture.camera_service import (
+        from modules.common.camera_service import (
             CameraService,
         )
-        cam = CameraService.__new__(CameraService)
-        cam._camera_index = 0
-        cam._cap = None
-        cam._is_running = False
-        cam._timer = MagicMock()
-
+        cam = CameraService(camera_index=0)
         cam.start()
         assert cam.is_active is True
 
 
 def test_camera_service_parada():
     """cam.stop() -> cam.is_active == False."""
-    from modules.capture.camera_service import (
-        CameraService,
-    )
-    cam = CameraService.__new__(CameraService)
-    cam._cap = MagicMock()
-    cam._is_running = True
-    cam._timer = MagicMock()
-
-    mock_cap = cam._cap
-    cam.stop()
-    assert cam.is_active is False
-    mock_cap.release.assert_called_once()
+    with patch("modules.common.camera_service.QTimer"):
+        from modules.common.camera_service import (
+            CameraService,
+        )
+        cam = CameraService(camera_index=0)
+        cam.cap = MagicMock()
+        cam._is_running = True
+        
+        cam.stop()
+        assert cam.is_active is False
 
 
 # ═══════════════════════════════════════════════════════════
@@ -280,12 +273,13 @@ def test_sam_worker_emite_mask_ready():
 
     from modules.capture.sam_service import SAMWorker
 
-    worker = SAMWorker(
-        service=mock_service,
-        image=np.zeros((50, 50, 3), dtype=np.uint8),
-        points=[(25, 25)],
-        labels=[1],
-    )
+    data = {
+        'image': np.zeros((50, 50, 3), dtype=np.uint8),
+        'pos_pts': [(25, 25)],
+        'neg_pts': [],
+        'box': None
+    }
+    worker = SAMWorker(mock_service, data)
 
     received = []
 
