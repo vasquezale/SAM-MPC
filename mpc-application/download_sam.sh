@@ -11,10 +11,19 @@ echo "--------------------------------------------------------"
 mkdir -p models
 cd models
 
-# URL del modelo (VIT-H es el modelo base por defecto en muchos ejemplos)
-# Puedes cambiarlo a vit_b o vit_l si prefieres otros tamaños
-MODEL_URL="https://dl.fbaipublicfiles.com/segment_anything/sam_vit_h_4b8939.pth"
-MODEL_FILE="sam_vit_h_4b8939.pth"
+# URL del modelo (vit_b es más ligero y recomendado para GPUs con < 8GB VRAM)
+# vit_h: https://dl.fbaipublicfiles.com/segment_anything/sam_vit_h_4b8939.pth (2.4GB)
+# vit_b: https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth (375MB)
+
+MODEL_TYPE="vit_b"
+MODEL_URL="https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth"
+MODEL_FILE="sam_vit_b_01ec64.pth"
+
+if [ "$1" == "huge" ]; then
+    MODEL_TYPE="vit_h"
+    MODEL_URL="https://dl.fbaipublicfiles.com/segment_anything/sam_vit_h_4b8939.pth"
+    MODEL_FILE="sam_vit_h_4b8939.pth"
+fi
 
 # Descargar modelo
 if [ -f "$MODEL_FILE" ]; then

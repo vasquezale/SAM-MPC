@@ -568,6 +568,10 @@ class SAMWorker(QThread):
             )
             best_idx = int(np.argmax(scores))
             self.maskReady.emit(masks[best_idx], float(scores[best_idx]))
+            
+            # Liberar caché de CUDA para evitar fragmentación
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
         except Exception as ex:
             self.error.emit(str(ex))
 
