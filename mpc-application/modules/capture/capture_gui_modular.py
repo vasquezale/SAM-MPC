@@ -245,7 +245,13 @@ class CaptureApp(QMainWindow):
         self.pb_model.show()
         QApplication.processEvents()
         try:
-            device = "cuda" if torch.cuda.is_available() else "cpu"
+            if torch.cuda.is_available():
+                device = "cuda"
+            elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+                device = "mps"
+            else:
+                device = "cpu"
+                
             self.service = SAMService(path, device=device)
             self.lbl_model.setText(f"✓ {Path(path).name}\n({device.upper()})")
             self.lbl_model.setObjectName("status_ok")

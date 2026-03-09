@@ -30,7 +30,7 @@ class SAMService:
         """
         Inicializa el servicio cargando el modelo SAM.
         :param model_path: Ruta al archivo .pth del checkpoint.
-        :param device: Dispositivo de cómputo ('cuda' o 'cpu').
+        :param device: Dispositivo de cómputo ('cuda', 'mps' o 'cpu').
         """
         self.model_path = model_path
         self.device = device
@@ -83,9 +83,11 @@ class SAMService:
         masks, scores, _ = self.predictor.predict(**kw, multimask_output=True)
         best_idx = int(np.argmax(scores))
 
-        # Liberar memoria de GPU para evitar fragmentación en tarjetas con poca VRAM
-        if torch.cuda.is_available():
+        # Liberar memoria de GPU según plataforma
+        if self.device == "cuda" and torch.cuda.is_available():
             torch.cuda.empty_cache()
+        elif self.device == "mps" and hasattr(torch, "mps"):
+            torch.mps.empty_cache()
 
         return masks[best_idx], float(scores[best_idx])
 
