@@ -32,6 +32,17 @@ class GMMManual:
         # 3. Pesos vía parámetros Alpha (Softmax): (K,)
         # Al optimizar alpha, w_k = softmax(alpha)_k cumple suma=1 y w_k > 0.
         self.alpha = torch.zeros(K)
+
+    def initialize_with_data(self, V):
+        """
+        Inicializa las medias (mu) tomando una muestra aleatoria de los datos V.
+        V: Tensor de datos (m, d)
+        """
+        m = V.shape[0]
+        indices = torch.randperm(m)[:self.K]
+        self.mu = V[indices].clone()
+        # Opcional: inicializar L como identidad escalada para cubrir más espacio
+        self.L = torch.eye(self.d).unsqueeze(0).repeat(self.K, 1, 1) * 0.1
         
     def step(self, V, lr=0.001):
         """
@@ -111,6 +122,33 @@ class GMMManual:
         with torch.no_grad():
             loss = -torch.logsumexp(log_weighted_N, dim=1).sum()
         return loss.item()
+
+    def sample(self, num_samples=10000):
+        """
+        Genera muestras sintéticas a partir del GMM actual.
+        """
+        with torch.no_grad():
+            weights = F.softmax(self.alpha, dim=0)
+            # Elegir qué componente genera cada muestra
+            component_choices = torch.multinomial(weights, num_samples, replacement=True)
+            
+            # Lambda = L @ L.T -> Sigma = Lambda_inv = (L @ L.T)_inv = L_inv.T @ L_inv
+            # Pero es más fácil: si x ~ N(0, I), entonces mu + L_inv.T @ x ~ N(mu, Sigma)
+            # Como L es Cholesky de la PRECISION (Lambda), la covarianza Sigma es (L @ L.T)^-1.
+            # Una forma más directa: mu + torch.linalg.solve_triangular(L, x, upper=False)
+            
+            samples = torch.zeros(num_samples, self.d)
+            for k in range(self.K):
+                mask = (component_choices == k)
+                n_k = mask.sum().item()
+                if n_k > 0:
+                    # Muestras de normal estándar
+                    z = torch.randn(n_k, self.d)
+                    # Resolver L_k @ x = z para obtener x con covarianza Sigma_k
+                    # x = L_k^-T @ z
+                    x = torch.linalg.solve_triangular(self.L[k], z.T, upper=False).T
+                    samples[mask] = self.mu[k] + x
+            return samples
 
 if __name__ == "__main__":
     # Prueba de concepto: 3 componentes en 2D
