@@ -5,10 +5,10 @@ import os
 import numpy as np
 
 # Default parameters
-DEFAULT_IMAGE_DIR = "./img"
-DEFAULT_MASK_DIR = "./masks"
+DEFAULT_IMAGE_DIR = "./mpc-application/data/images"
+DEFAULT_MASK_DIR = "./mpc-application/data/masks"
 DEFAULT_IMAGE_NAME = "img"
-DEFAULT_MASK_NAME = "mask"
+DEFAULT_MASK_NAME = "img"
 DEFAULT_OBJECT_THRESHOLD = int(0.9 * 255)
 DEFAULT_NOT_OBJECT_THRESHOLD = int(0.1 * 255)
 DEFAULT_BINS = 32
