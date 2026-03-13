@@ -7,7 +7,7 @@ from PyQt5.QtWidgets import QApplication
 # Asegurar que el directorio de módulos sea visible
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from modules.capture.capture_gui_modular import CaptureApp
+from modules.capture.app import CaptureApp
 
 def main() -> None:
     """Parse CLI arguments and launch the GUI."""

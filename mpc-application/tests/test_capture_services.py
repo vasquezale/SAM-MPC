@@ -7,13 +7,13 @@ import sys
 # Ajustar path para importar los módulos correctamente
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-from modules.capture.capture_gui import ImageCanvas
-from modules.capture.sam_wrapper import SAMService
+from modules.capture.image_canvas import ImageCanvas
+from modules.capture.sam_service import SAMService
 from modules.common.camera_service import CameraService
 
 class TestSAMService(unittest.TestCase):
-    @patch('modules.capture.sam_wrapper.sam_model_registry')
-    @patch('modules.capture.sam_wrapper.SamPredictor')
+    @patch('modules.capture.sam_service.sam_model_registry')
+    @patch('modules.capture.sam_service.SamPredictor')
     def test_model_type_detection(self, mock_predictor, mock_registry):
         """Verifica que SAMService identifica el tipo de modelo por el nombre del archivo."""
         # Probar con vit_h
@@ -24,8 +24,8 @@ class TestSAMService(unittest.TestCase):
         svc_b = SAMService("models/sam_vit_b_01ec64.pth", device="cpu")
         mock_registry.__getitem__.assert_called_with("vit_b")
 
-    @patch('modules.capture.sam_wrapper.sam_model_registry')
-    @patch('modules.capture.sam_wrapper.SamPredictor')
+    @patch('modules.capture.sam_service.sam_model_registry')
+    @patch('modules.capture.sam_service.SamPredictor')
     def test_prediction_logic(self, mock_predictor_class, mock_registry):
         """Verifica que el servicio prepara los datos correctamente para SAM."""
         mock_predictor_inst = mock_predictor_class.return_value
@@ -64,7 +64,7 @@ class TestImageCanvasLogic(unittest.TestCase):
         # pero para lógica pura de coordenadas podemos simular partes.
         pass
 
-    @patch('modules.capture.capture_gui.ImageCanvas.pixmap')
+    @patch('modules.capture.image_canvas.ImageCanvas.pixmap')
     def test_coordinate_conversion(self, mock_pixmap):
         """Verifica que la conversión de coordenadas widget -> imagen sea coherente."""
         from PyQt5.QtWidgets import QApplication

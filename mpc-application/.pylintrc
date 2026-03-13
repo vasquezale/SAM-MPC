@@ -1,0 +1,5 @@
+[MESSAGES CONTROL]
+disable=import-error,no-name-in-module
+
+[FORMAT]
+max-line-length=79

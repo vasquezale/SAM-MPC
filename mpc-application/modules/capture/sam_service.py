@@ -14,7 +14,13 @@ except ImportError:
             def emit(self, *args): pass
         return Sig()
 
-from segment_anything import sam_model_registry, SamPredictor
+try:
+    from segment_anything import sam_model_registry, SamPredictor
+    SAM_AVAILABLE = True
+except ImportError:
+    sam_model_registry = None
+    SamPredictor = None
+    SAM_AVAILABLE = False
 
 # Version_1.0 (Exact Logic from Fabian)
 # Author: Fabian (code-assisted by Gemini)
@@ -44,7 +50,7 @@ class SAMService:
         if "vit_l" in fname: return "vit_l"
         return "vit_b"
 
-    def _initialize_predictor(self) -> SamPredictor:
+    def _initialize_predictor(self):
         """
         Configura e instancia el predictor de SAM detectando el tipo de arquitectura
         (Base, Large, Huge) automáticamente a partir del nombre del archivo.
