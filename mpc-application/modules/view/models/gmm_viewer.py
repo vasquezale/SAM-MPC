@@ -72,27 +72,27 @@ class GMMViewer(BaseViewer):
         else:
             fig = ax.figure
 
-        mu_2d = self.mu[:, dim_list]
-        cov_2d = self.covariances[:, dim_list][:, :, dim_list]
-
-        x_range = np.linspace(
-            mu_2d[:, 0].min() - 0.2,
-            mu_2d[:, 0].max() + 0.2,
-            100,
-        )
-        y_range = np.linspace(
-            mu_2d[:, 1].min() - 0.2,
-            mu_2d[:, 1].max() + 0.2,
-            100,
-        )
-        X, Y = np.meshgrid(x_range, y_range)
-        pos = np.dstack((X, Y))
-
-        Z = np.zeros_like(X)
-        for k in range(self.k_components):
-            Z += self.weights[k] * self._gaussian_2d(pos, mu_2d[k], cov_2d[k])
+        mu_d = self.mu[:, dim_list]
+        cov_d = self.covariances[:, dim_list][:, :, dim_list]
 
         if len(dims) == 2:
+            x_range = np.linspace(
+                mu_d[:, 0].min() - 0.2,
+                mu_d[:, 0].max() + 0.2,
+                100,
+            )
+            y_range = np.linspace(
+                mu_d[:, 1].min() - 0.2,
+                mu_d[:, 1].max() + 0.2,
+                100,
+            )
+            X, Y = np.meshgrid(x_range, y_range)
+            pos = np.dstack((X, Y))
+
+            Z = np.zeros_like(X)
+            for k in range(self.k_components):
+                Z += self.weights[k] * self._gaussian_nd(pos, mu_d[k], cov_d[k])
+
             labels = self.get_dimension_labels(dims)
             contour = ax.contourf(X, Y, Z, levels=20, cmap="viridis")
             ax.contour(X, Y, Z, levels=10, colors="white", alpha=0.3)
@@ -100,8 +100,8 @@ class GMMViewer(BaseViewer):
 
             for k in range(self.k_components):
                 ax.scatter(
-                    mu_2d[k, 0],
-                    mu_2d[k, 1],
+                    mu_d[k, 0],
+                    mu_d[k, 1],
                     c="red",
                     s=100,
                     marker="x",
@@ -120,9 +120,9 @@ class GMMViewer(BaseViewer):
             labels = self.get_dimension_labels(dims)
 
             scatter = ax.scatter(
-                mu_2d[:, 0],
-                mu_2d[:, 1],
-                mu_2d[:, 2],
+                mu_d[:, 0],
+                mu_d[:, 1],
+                mu_d[:, 2],
                 c=self.weights,
                 s=200,
                 cmap="plasma",
@@ -137,25 +137,27 @@ class GMMViewer(BaseViewer):
         fig.tight_layout()
         return fig
 
-    def _gaussian_2d(
+    def _gaussian_nd(
         self,
         pos: np.ndarray,
         mu: np.ndarray,
         cov: np.ndarray,
     ) -> np.ndarray:
-        """Compute 2D Gaussian PDF.
+        """Compute N-dimensional Gaussian PDF.
 
         Args:
-            pos: Grid of (x, y) positions
+            pos: Grid of positions with shape (..., n_dims)
             mu: Mean vector
             cov: Covariance matrix
 
         Returns:
             Density values
         """
+        n_dims = mu.shape[0]
         diff = pos - mu
-        exponent = -0.5 * np.sum(diff @ np.linalg.inv(cov) * diff, axis=-1)
-        norm = 2 * np.pi * np.sqrt(np.linalg.det(cov))
+        cov_inv = np.linalg.inv(cov)
+        exponent = -0.5 * np.sum(diff @ cov_inv * diff, axis=-1)
+        norm = (2 * np.pi) ** (n_dims / 2) * np.sqrt(np.linalg.det(cov))
         return np.exp(exponent) / norm
 
     def get_model_info(self) -> dict[str, Any]:

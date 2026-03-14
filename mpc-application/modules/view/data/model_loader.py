@@ -33,18 +33,6 @@ def load_model(path: str) -> tuple[str, dict[str, Any], dict[str, Any]]:
     if model_type == "unknown":
         raise ValueError("Invalid model file: missing 'model_type' key")
 
-    obj_params = {
-        "mu": data["mu_obj"],
-        "L": data["L_obj"],
-        "alpha": data["alpha_obj"],
-    }
-
-    bg_params = {
-        "mu": data["mu_bg"],
-        "L": data["L_bg"],
-        "alpha": data["alpha_bg"],
-    }
-
     if model_type == "histogram":
         obj_params = {
             "hist_R": data["hist_R_obj"],
@@ -63,6 +51,18 @@ def load_model(path: str) -> tuple[str, dict[str, Any], dict[str, Any]]:
             "hist_y": data["hist_y_bg"],
             "edges_RGB": data["edges_RGB_bg"],
             "edges_xy": data["edges_xy_bg"],
+        }
+    else:
+        obj_params = {
+            "mu": data["mu_obj"],
+            "L": data["L_obj"],
+            "alpha": data["alpha_obj"],
+        }
+
+        bg_params = {
+            "mu": data["mu_bg"],
+            "L": data["L_bg"],
+            "alpha": data["alpha_bg"],
         }
 
     return model_type, obj_params, bg_params
@@ -144,8 +144,14 @@ def parse_dims(dims: list[str]) -> list[int]:
     """
     result = []
     for d in dims:
-        if d.upper() in DIMENSION_MAP:
-            result.append(DIMENSION_MAP[d.upper()])
+        d_upper = d.upper()
+        if d_upper in DIMENSION_MAP:
+            result.append(DIMENSION_MAP[d_upper])
+        elif d_lower := d.lower() if d[0].isalpha() else None:
+            if d_lower in DIMENSION_MAP:
+                result.append(DIMENSION_MAP[d_lower])
+            else:
+                raise ValueError(f"Unknown dimension: {d}")
         else:
             raise ValueError(f"Unknown dimension: {d}")
     return result
