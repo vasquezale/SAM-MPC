@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from modules.capture.projection import build_projection_matrix
+from shared.projection import build_projection_matrix
 
 VB = np.array([1.0, 1.0, 1.0, 0.0, 0.0], dtype=np.float64)
 VY = np.array([0.0, 0.0, 0.0, 0.0, 1.0], dtype=np.float64)

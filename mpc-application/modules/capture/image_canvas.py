@@ -1,4 +1,5 @@
 # [MODULO: modules/capture/image_canvas.py | v2.0]
+from typing import Optional
 import numpy as np
 import cv2
 from PyQt5.QtWidgets import QLabel, QSizePolicy
@@ -28,19 +29,19 @@ class ImageCanvas(QLabel):
         self.setCursor(Qt.CrossCursor)
 
         # Estado de datos
-        self._original_image: np.ndarray | None = None   # Imagen en RGB (H, W, 3)
-        self._display_pixmap: QPixmap | None      = None # Pixmap base para dibujo
-        self._mask: np.ndarray | None             = None # Máscara booleana (H, W)
+        self._original_image: Optional[np.ndarray] = None   # Imagen en RGB (H, W, 3)
+        self._display_pixmap: Optional[QPixmap]      = None # Pixmap base para dibujo
+        self._mask: Optional[np.ndarray]             = None # Máscara booleana (H, W)
         self._points_pos: list[tuple[int,int]]    = []   # Puntos positivos SAM
         self._points_neg: list[tuple[int,int]]    = []   # Puntos negativos SAM
-        self._box: tuple[int,int,int,int] | None  = None # Bounding box objeto
-        self._ignore_box: tuple[int,int,int,int] | None = None # Área gris 128
+        self._box: Optional[tuple]  = None # Bounding box objeto
+        self._ignore_box: Optional[tuple] = None # Área gris 128
         
         # Estado de UI
         self._mode: str = "point"   # Modo actual: "point" | "box" | "negpoint" | "ignore"
         self._drawing_box: bool = False
-        self._box_start: QPoint | None = None
-        self._box_end:   QPoint | None = None
+        self._box_start: Optional[QPoint] = None
+        self._box_end:   Optional[QPoint] = None
 
         # Configuración visual
         self.mask_alpha    = 0.45
@@ -86,7 +87,7 @@ class ImageCanvas(QLabel):
         if self.pixmap() is None: return QRect()
         return self.pixmap().rect()
 
-    def _widget_to_image(self, wx, wy) -> tuple[int, int] | None:
+    def _widget_to_image(self, wx, wy) -> Optional[tuple]:
         """
         Mapea coordenadas de pantalla (widget) a píxeles de la imagen original,
         teniendo en cuenta el escalado 'KeepAspectRatio' y el centrado.
@@ -274,7 +275,7 @@ class ImageCanvas(QLabel):
 
     # ── propiedades públicas ──────────────────────────────────────────────────
     @property
-    def image(self) -> np.ndarray | None:
+    def image(self) -> Optional[np.ndarray]:
         return self._original_image
 
     @property
@@ -282,9 +283,9 @@ class ImageCanvas(QLabel):
         return self._points_pos, self._points_neg
 
     @property
-    def box(self) -> tuple | None:
+    def box(self) -> Optional[tuple]:
         return self._box
 
     @property
-    def mask(self) -> np.ndarray | None:
+    def mask(self) -> Optional[np.ndarray]:
         return self._mask
