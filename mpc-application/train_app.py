@@ -78,7 +78,9 @@ def parse_args() -> argparse.Namespace:
     )
     return parser.parse_args()
 
+# Pipeline del modulo train
 
+# 1. Cargar imágenes y máscaras, validando su formato.
 def load_pairs(
     data_dir: str,
 ) -> Tuple[List[np.ndarray], List[np.ndarray]]:
