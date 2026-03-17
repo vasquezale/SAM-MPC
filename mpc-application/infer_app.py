@@ -118,7 +118,16 @@ def main() -> int:
         projection = build_projection_matrix()
 
     try:
+        model_dict = np.load(args.model, allow_pickle=True)
+        if str(model_dict.get("model_type", "")) != "gmm":
+            print(
+                "Error: infer only supports GMM models. "
+                "Use --type gmm in train_app.py",
+                file=sys.stderr,
+            )
+            return 1
         inference = GMMInference(args.model, projection)
+        
     except FileNotFoundError as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
