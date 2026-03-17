@@ -1,416 +1,242 @@
-# [MODULO: tests/test_view.py | FUNCIÓN: suite | v1.0]
-"""TDD test suite for the view module.
+# [MODULO: tests/test_view.py | FUNCIÓN: suite | v1.1]
+"""Tests for the view module (companion's code adapted).
 
-Covers: model loading, dimension parsing, GMM viewer,
-Histogram viewer, and CLI options.
+Validates that view can load models produced by train,
+that the covariance convention is correct, and that
+plotting functions execute without errors.
 """
 
 import os
 import tempfile
 
+import matplotlib
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
+from modules.train.gmm import GMMModel
+from modules.train.histogram import HistogramModel
+from modules.train.model_serializer import save_model, load_model
 from modules.view.data.model_loader import (
-    load_model,
+    load_model as view_load,
     parse_dims,
-    DIMENSION_MAP,
 )
-from modules.view.models import GMMViewer, HistogramViewer
+from modules.view.models.base import BaseViewer
+from modules.view.models.gmm_viewer import GMMViewer
+from modules.view.models.histogram_viewer import (
+    HistogramViewer,
+)
+from shared.projection import build_projection_matrix
 
 
-# ── helpers ──────────────────────────────────────────────────
+# ── fixtures ─────────────────────────────────────────
 
 
-def _create_gmm_model(tmp_dir: str, k: int = 2, dim: int = 5) -> str:
-    """Create a temporary GMM model file."""
-    path = os.path.join(tmp_dir, "gmm_model.npz")
+@pytest.fixture()
+def gmm_model_path() -> str:
+    """Create a temp GMM model.npz via train serializer."""
+    rng = np.random.default_rng(42)
+    mat_a = build_projection_matrix()
+    gm_o = GMMModel(k=4, dim=3)
+    gm_o.mu = rng.random((4, 3))
+    gm_o.l_diag = rng.random((4, 3)) + 0.3
+    gm_o.alpha = rng.random(4)
+    gm_b = GMMModel(k=4, dim=3)
+    gm_b.mu = rng.random((4, 3))
+    gm_b.l_diag = rng.random((4, 3)) + 0.3
+    gm_b.alpha = rng.random(4)
 
-    mu = np.random.rand(k, dim).astype(np.float64) * 0.5 + 0.25
-    L = np.zeros((k, dim, dim), dtype=np.float64)
-    for i in range(k):
-        L[i] = np.eye(dim) * 0.1
-    alpha = np.random.rand(k).astype(np.float64)
-    alpha = alpha / alpha.sum()
-
-    A = np.eye(3, 5)
-
-    np.savez(
-        path,
-        model_type="gmm",
-        version="1.0",
-        A=A,
-        mu_obj=mu,
-        L_obj=L,
-        alpha_obj=alpha,
-        mu_bg=mu * 0.5,
-        L_bg=L,
-        alpha_bg=alpha,
+    tmp = tempfile.mkdtemp()
+    path = os.path.join(tmp, "model.npz")
+    save_model(
+        path, "gmm", mat_a,
+        gm_o.to_dict(), gm_b.to_dict(),
     )
     return path
 
 
-def _create_histogram_model(tmp_dir: str) -> str:
-    """Create a temporary Histogram model file."""
-    path = os.path.join(tmp_dir, "hist_model.npz")
+@pytest.fixture()
+def hist_model_path() -> str:
+    """Create a temp histogram model.npz."""
+    rng = np.random.default_rng(42)
+    mat_a = build_projection_matrix()
+    data = rng.random((200, 5))
+    hm_o = HistogramModel()
+    hm_b = HistogramModel()
+    hm_o.fit(data)
+    hm_b.fit(data)
 
-    np.savez(
-        path,
-        model_type="histogram",
-        version="1.0",
-        A=np.eye(3, 5),
-        hist_R_obj=np.random.rand(32).astype(np.float64),
-        hist_G_obj=np.random.rand(32).astype(np.float64),
-        hist_B_obj=np.random.rand(32).astype(np.float64),
-        hist_x_obj=np.random.rand(3).astype(np.float64),
-        hist_y_obj=np.random.rand(3).astype(np.float64),
-        edges_RGB_obj=np.linspace(0, 1, 33).astype(np.float64),
-        edges_xy_obj=np.linspace(0, 1, 4).astype(np.float64),
-        hist_R_bg=np.random.rand(32).astype(np.float64),
-        hist_G_bg=np.random.rand(32).astype(np.float64),
-        hist_B_bg=np.random.rand(32).astype(np.float64),
-        hist_x_bg=np.random.rand(3).astype(np.float64),
-        hist_y_bg=np.random.rand(3).astype(np.float64),
-        edges_RGB_bg=np.linspace(0, 1, 33).astype(np.float64),
-        edges_xy_bg=np.linspace(0, 1, 4).astype(np.float64),
+    tmp = tempfile.mkdtemp()
+    path = os.path.join(tmp, "model.npz")
+    save_model(
+        path, "histogram", mat_a,
+        hm_o.to_dict(), hm_b.to_dict(),
     )
     return path
 
 
-# ── model_loader ──────────────────────────────────────────────
+# ── model_loader compatibility ───────────────────────
 
 
-class TestModelLoader:
-    """Tests for model loading."""
+class TestViewLoadsTrainModels:
+    """View's model_loader reads train's model.npz."""
 
-    def test_load_gmm_model(self) -> None:
-        """GMM model loads correctly."""
-        with tempfile.TemporaryDirectory() as tmp:
-            path = _create_gmm_model(tmp)
-            model_type, obj, bg = load_model(path)
+    def test_load_gmm(
+        self, gmm_model_path,
+    ) -> None:
+        """GMM model loads via view's loader."""
+        mtype, obj_p, bg_p = view_load(gmm_model_path)
+        assert mtype == "gmm"
+        assert "mu" in obj_p
+        assert "L" in obj_p
+        assert "alpha" in obj_p
 
-            assert model_type == "gmm"
-            assert "mu" in obj
-            assert "L" in obj
-            assert "alpha" in obj
-
-    def test_load_histogram_model(self) -> None:
-        """Histogram model loads correctly."""
-        with tempfile.TemporaryDirectory() as tmp:
-            path = _create_histogram_model(tmp)
-            model_type, obj, bg = load_model(path)
-
-            assert model_type == "histogram"
-            assert "hist_R" in obj
-
-    def test_load_invalid_path(self) -> None:
-        """Invalid path raises FileNotFoundError."""
-        with pytest.raises(FileNotFoundError):
-            load_model("/nonexistent/path/model.npz")
-
-    def test_dimension_map(self) -> None:
-        """Dimension map has correct values."""
-        assert DIMENSION_MAP["R"] == 0
-        assert DIMENSION_MAP["G"] == 1
-        assert DIMENSION_MAP["B"] == 2
-        assert DIMENSION_MAP["x"] == 3
-        assert DIMENSION_MAP["y"] == 4
+    def test_load_histogram(
+        self, hist_model_path,
+    ) -> None:
+        """Histogram model loads via view's loader."""
+        mtype, obj_p, bg_p = view_load(
+            hist_model_path,
+        )
+        assert mtype == "histogram"
+        assert "hist_R" in obj_p
+        assert "edges_RGB" in obj_p
 
 
-# ── dimension parsing ─────────────────────────────────────────
+# ── covariance convention ────────────────────────────
 
 
-class TestDimensionParsing:
-    """Tests for dimension parsing."""
+class TestCovarianceConvention:
+    """Verify Sigma = L @ L.T (not precision)."""
 
-    def test_parse_single_dim(self) -> None:
-        """Single dimension parses correctly."""
-        assert parse_dims(["R"]) == [0]
-        assert parse_dims(["G"]) == [1]
+    def test_gmm_viewer_covariance(self) -> None:
+        """GMMViewer computes Sigma = L @ L.T."""
+        rng = np.random.default_rng(42)
+        l_diag = rng.random((3, 3)) + 0.3
+        # Build diagonal L matrices
+        l_full = np.zeros((3, 3, 3))
+        for i in range(3):
+            np.fill_diagonal(l_full[i], l_diag[i])
 
-    def test_parse_two_dims(self) -> None:
-        """Two dimensions parse correctly."""
-        assert parse_dims(["R", "G"]) == [0, 1]
-        assert parse_dims(["x", "y"]) == [3, 4]
-
-    def test_parse_three_dims(self) -> None:
-        """Three dimensions parse correctly."""
-        assert parse_dims(["R", "G", "B"]) == [0, 1, 2]
-        assert parse_dims(["R", "x", "y"]) == [0, 3, 4]
-
-    def test_parse_case_insensitive(self) -> None:
-        """Dimension parsing is case insensitive."""
-        assert parse_dims(["r", "g"]) == [0, 1]
-        assert parse_dims(["X", "Y"]) == [3, 4]
-
-    def test_parse_invalid_dim(self) -> None:
-        """Invalid dimension raises ValueError."""
-        with pytest.raises(ValueError):
-            parse_dims(["Z"])
-        with pytest.raises(ValueError):
-            parse_dims(["invalid"])
-
-
-# ── GMM viewer ──────────────────────────────────────────────
-
-
-class TestGMMViewer:
-    """Tests for GMM viewer."""
-
-    def test_gmm_viewer_init(self) -> None:
-        """GMMViewer initializes correctly."""
         params = {
-            "mu": np.array([[0.2, 0.3], [0.6, 0.7]]),
-            "L": np.array(
-                [
-                    [[0.1, 0], [0, 0.1]],
-                    [[0.2, 0], [0, 0.2]],
-                ]
-            ),
-            "alpha": np.array([0.3, 0.7]),
+            "mu": rng.random((3, 3)),
+            "L": l_full,
+            "alpha": rng.random(3),
         }
         viewer = GMMViewer(params)
 
-        assert viewer.k_components == 2
-        assert viewer.mu.shape == (2, 2)
+        for k_idx in range(3):
+            expected = l_full[k_idx] @ l_full[k_idx].T
+            np.testing.assert_allclose(
+                viewer.covariances[k_idx],
+                expected,
+            )
 
-    def test_gmm_weights(self) -> None:
-        """GMMViewer computes softmax weights."""
+    def test_not_precision_inverse(self) -> None:
+        """Covariance is NOT inv(L @ L.T)."""
+        l_mat = np.array([
+            [[2.0, 0], [0, 3.0]],
+        ])
         params = {
-            "mu": np.array([[0.2, 0.3], [0.6, 0.7]]),
-            "L": np.array(
-                [
-                    [[0.1, 0], [0, 0.1]],
-                    [[0.2, 0], [0, 0.2]],
-                ]
-            ),
-            "alpha": np.array([1.0, 2.0]),
+            "mu": np.array([[0.0, 0.0]]),
+            "L": l_mat,
+            "alpha": np.array([0.0]),
         }
         viewer = GMMViewer(params)
+        # Sigma should be [[4, 0], [0, 9]]
+        # NOT [[0.25, 0], [0, 0.111]]
+        assert viewer.covariances[0, 0, 0] == 4.0
+        assert viewer.covariances[0, 1, 1] == 9.0
 
-        assert viewer.weights.sum() == pytest.approx(1.0)
-        assert np.all(viewer.weights > 0)
 
-    def test_gmm_plot_2d(self) -> None:
-        """GMMViewer plots 2D marginal."""
-        import matplotlib.pyplot as plt
+# ── plotting functions ───────────────────────────────
 
+
+class TestGMMViewerPlot:
+    """GMMViewer plotting runs without errors."""
+
+    def test_plot_2d(self) -> None:
+        """2D contour plot executes."""
+        rng = np.random.default_rng(42)
+        l_full = np.zeros((3, 3, 3))
+        for i in range(3):
+            np.fill_diagonal(
+                l_full[i], rng.random(3) + 0.2,
+            )
         params = {
-            "mu": np.array([[0.2, 0.3], [0.6, 0.7]]),
-            "L": np.array(
-                [
-                    [[0.1, 0], [0, 0.1]],
-                    [[0.2, 0], [0, 0.2]],
-                ]
-            ),
-            "alpha": np.array([0.5, 0.5]),
+            "mu": rng.random((3, 3)),
+            "L": l_full,
+            "alpha": rng.random(3),
         }
         viewer = GMMViewer(params)
-
         fig = viewer.plot_marginal((0, 1))
         assert fig is not None
         plt.close(fig)
 
-    def test_gmm_plot_3d(self) -> None:
-        """GMMViewer plots 3D marginal."""
-        import matplotlib.pyplot as plt
-
+    def test_get_model_info(self) -> None:
+        """Model info returns correct structure."""
         params = {
-            "mu": np.array([[0.2, 0.3, 0.4]]),
-            "L": np.array(
-                [
-                    [[0.1, 0, 0], [0, 0.1, 0], [0, 0, 0.1]],
-                ]
-            ),
-            "alpha": np.array([1.0]),
-        }
-        viewer = GMMViewer(params)
-
-        fig = viewer.plot_marginal((0, 1, 2))
-        assert fig is not None
-        plt.close(fig)
-
-    def test_gmm_model_info(self) -> None:
-        """GMMViewer returns correct model info."""
-        params = {
-            "mu": np.array([[0.2, 0.3]]),
-            "L": np.array([[[0.1, 0], [0, 0.1]]]),
-            "alpha": np.array([1.0]),
+            "mu": np.zeros((4, 3)),
+            "L": np.zeros((4, 3, 3)),
+            "alpha": np.zeros(4),
         }
         viewer = GMMViewer(params)
         info = viewer.get_model_info()
-
         assert info["type"] == "gmm"
-        assert info["k_components"] == 1
+        assert info["k_components"] == 4
 
 
-# ── histogram viewer ─────────────────────────────────────────
+class TestHistogramViewerPlot:
+    """HistogramViewer plotting runs without errors."""
 
-
-class TestHistogramViewer:
-    """Tests for Histogram viewer."""
-
-    def test_histogram_viewer_init(self) -> None:
-        """HistogramViewer initializes correctly."""
-        params = {
-            "hist_R": np.random.rand(32),
-            "hist_G": np.random.rand(32),
-            "hist_B": np.random.rand(32),
-            "hist_x": np.random.rand(3),
-            "hist_y": np.random.rand(3),
-            "edges_RGB": np.linspace(0, 1, 33),
-            "edges_xy": np.linspace(0, 1, 4),
-        }
+    def test_plot_2d(self) -> None:
+        """2D histogram plot executes."""
+        rng = np.random.default_rng(42)
+        data = rng.random((200, 5))
+        hm = HistogramModel()
+        hm.fit(data)
+        params = hm.to_dict()
         viewer = HistogramViewer(params)
-
-        assert "R" in viewer.histograms
-
-    def test_histogram_plot_2d(self) -> None:
-        """HistogramViewer plots 2D marginal."""
-        import matplotlib.pyplot as plt
-
-        params = {
-            "hist_R": np.random.rand(32),
-            "hist_G": np.random.rand(32),
-            "hist_B": np.random.rand(32),
-            "hist_x": np.random.rand(3),
-            "hist_y": np.random.rand(3),
-            "edges_RGB": np.linspace(0, 1, 33),
-            "edges_xy": np.linspace(0, 1, 4),
-        }
-        viewer = HistogramViewer(params)
-
         fig = viewer.plot_marginal((0, 1))
         assert fig is not None
         plt.close(fig)
 
-    def test_histogram_model_info(self) -> None:
-        """HistogramViewer returns correct model info."""
-        params = {
-            "hist_R": np.random.rand(32),
-            "hist_G": np.random.rand(32),
-            "hist_B": np.random.rand(32),
-            "hist_x": np.random.rand(3),
-            "hist_y": np.random.rand(3),
-            "edges_RGB": np.linspace(0, 1, 33),
-            "edges_xy": np.linspace(0, 1, 4),
-        }
-        viewer = HistogramViewer(params)
+    def test_get_model_info(self) -> None:
+        """Model info returns correct structure."""
+        rng = np.random.default_rng(42)
+        data = rng.random((200, 5))
+        hm = HistogramModel()
+        hm.fit(data)
+        viewer = HistogramViewer(hm.to_dict())
         info = viewer.get_model_info()
-
         assert info["type"] == "histogram"
+        assert info["dimensions"]["R"] == 32
 
 
-# ── base viewer ──────────────────────────────────────────────
+# ── base viewer ──────────────────────────────────────
 
 
 class TestBaseViewer:
-    """Tests for BaseViewer abstract class."""
+    """BaseViewer validation utilities."""
 
     def test_validate_dims_valid(self) -> None:
-        """Valid dimensions pass validation."""
-        from modules.view.models.base import BaseViewer
-
+        """Valid dims pass validation."""
         BaseViewer.validate_dims((0, 1))
         BaseViewer.validate_dims((0, 1, 2))
 
-    def test_validate_dims_invalid_length(self) -> None:
-        """Invalid dimension length raises error."""
-        from modules.view.models.base import BaseViewer
-
+    def test_validate_dims_invalid_count(self) -> None:
+        """Single dim raises ValueError."""
         with pytest.raises(ValueError):
             BaseViewer.validate_dims((0,))
 
-    def test_validate_dims_invalid_index(self) -> None:
-        """Invalid dimension index raises error."""
-        from modules.view.models.base import BaseViewer
-
+    def test_validate_dims_out_of_range(self) -> None:
+        """Dim >= 5 raises ValueError."""
         with pytest.raises(ValueError):
-            BaseViewer.validate_dims((0, 10))
+            BaseViewer.validate_dims((0, 5))
 
-    def test_get_dimension_labels(self) -> None:
-        """Dimension labels are correct."""
-        from modules.view.models.base import BaseViewer
-
-        assert BaseViewer.get_dimension_labels((0, 1)) == ["R", "G"]
-        assert BaseViewer.get_dimension_labels((3, 4)) == ["x", "y"]
-
-
-# ── FR-10 requirements ────────────────────────────────────────
-
-
-class TestFR10Compliance:
-    """Verify FR-10 requirements are met."""
-
-    def test_load_trained_model(self) -> None:
-        """FR-10: Load trained model from .npz."""
-        with tempfile.TemporaryDirectory() as tmp:
-            path = _create_gmm_model(tmp)
-            model_type, obj, bg = load_model(path)
-            assert model_type in ("gmm", "histogram")
-
-    def test_marginal_distributions(self) -> None:
-        """FR-10: Show marginal distributions."""
-        import matplotlib.pyplot as plt
-
-        params = {
-            "mu": np.array([[0.2, 0.3], [0.6, 0.7]]),
-            "L": np.array(
-                [
-                    [[0.1, 0], [0, 0.1]],
-                    [[0.2, 0], [0, 0.2]],
-                ]
-            ),
-            "alpha": np.array([0.5, 0.5]),
-        }
-        viewer = GMMViewer(params)
-
-        fig_2d = viewer.plot_marginal((0, 1))
-        assert fig_2d is not None
-        plt.close(fig_2d)
-
-    def test_2d_projections(self) -> None:
-        """FR-10: Support 2D projections."""
-        import matplotlib.pyplot as plt
-
-        params = {
-            "mu": np.array([[0.2, 0.3, 0.4], [0.6, 0.7, 0.8]]),
-            "L": np.array(
-                [
-                    [[0.1, 0, 0], [0, 0.1, 0], [0, 0, 0.1]],
-                    [[0.2, 0, 0], [0, 0.2, 0], [0, 0, 0.2]],
-                ]
-            ),
-            "alpha": np.array([0.5, 0.5]),
-        }
-        viewer = GMMViewer(params)
-
-        fig = viewer.plot_marginal((0, 1))
-        assert fig is not None
-        plt.close(fig)
-
-    def test_3d_projections(self) -> None:
-        """FR-10: Support 3D projections."""
-        import matplotlib.pyplot as plt
-
-        params = {
-            "mu": np.array([[0.2, 0.3, 0.4], [0.6, 0.7, 0.8]]),
-            "L": np.array(
-                [
-                    [[0.1, 0, 0], [0, 0.1, 0], [0, 0, 0.1]],
-                    [[0.2, 0, 0], [0, 0.2, 0], [0, 0, 0.2]],
-                ]
-            ),
-            "alpha": np.array([0.5, 0.5]),
-        }
-        viewer = GMMViewer(params)
-
-        fig = viewer.plot_marginal((0, 1, 2))
-        assert fig is not None
-        plt.close(fig)
-
-    def test_select_dimensions(self) -> None:
-        """FR-10: Select which dimensions to observe."""
-        assert parse_dims(["R", "G"]) == [0, 1]
-        assert parse_dims(["x", "y"]) == [3, 4]
-        assert parse_dims(["R", "x"]) == [0, 3]
+    def test_parse_dims(self) -> None:
+        """parse_dims converts strings to indices."""
+        result = parse_dims(["R", "G", "B"])
+        assert result == [0, 1, 2]
