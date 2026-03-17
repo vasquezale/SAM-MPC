@@ -1,2 +1,7 @@
-.claude/
+.DS_Store
+.venv/
+__pycache__/
+.pytest_cache/
+
 models/sam_vit_b_01ec64.pth
+*.pyc
