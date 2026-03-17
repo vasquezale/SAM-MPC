@@ -1,0 +1,804 @@
+\documentclass{article}
+\usepackage{graphicx} % Required for inserting images
+
+\title{Aprendizaje Automatico \\[1ex] \large Tarea 1 - Derivacion Teorica}
+
+
+\author{vasquezale0817,fabi.goque }
+
+
+\begin{document}
+
+\maketitle
+
+\section{Diseño del espacio nulo}
+
+\subsection{Interpretación de la matriz de proyección $\mathbf{A}$}
+
+Cada píxel se representa mediante el vector de características
+\[
+\mathbf{z}_i = [R,G,B,x,y]^\top \in \mathbb{R}^5.
+\]
+
+La transformación lineal definida en la tarea es
+\[
+\mathbf{w}_i = \mathbf{A}\mathbf{z}_i,
+\qquad
+\mathbf{A}\in\mathbb{R}^{3\times 5},
+\]
+por lo que la proyección lleva vectores de $\mathbb{R}^5$ al espacio transformado
+$\mathbb{R}^3$.
+
+Las restricciones de invariancia exigen que
+\[
+\mathbf{A}\mathbf{v}_b = \mathbf{0},
+\qquad
+\mathbf{A}\mathbf{v}_y = \mathbf{0},
+\]
+donde $\mathbf{v}_b,\mathbf{v}_y\in\mathbb{R}^5$ son dos direcciones que deben
+pertenecer al espacio nulo de $\mathbf{A}$.
+
+Como el espacio original tiene dimensión $5$ y se desean anular dos direcciones
+linealmente independientes, la dimensión remanente natural es $5-2=3$. Por ello,
+las filas de $\mathbf{A}$ deben formar una base ortonormal de un subespacio de
+dimensión $3$ ortogonal a $\operatorname{span}\{\mathbf{v}_b,\mathbf{v}_y\}$.
+
+\subsection{Condición que deben cumplir las filas de $\mathbf{A}$}
+
+Sea
+\[
+\mathbf{A} =
+\begin{bmatrix}
+\mathbf{r}_1^\top\\
+\mathbf{r}_2^\top\\
+\mathbf{r}_3^\top
+\end{bmatrix},
+\qquad
+\mathbf{r}_\ell \in \mathbb{R}^5.
+\],
+
+Para satisfacer las restricciones
+\[
+\mathbf{A}\mathbf{v}_b = \mathbf{0},
+\qquad
+\mathbf{A}\mathbf{v}_y = \mathbf{0},
+\]
+es necesario y suficiente que cada fila de $\mathbf{A}$ sea ortogonal a ambos vectores, es decir,
+\[
+\mathbf{r}_\ell^\top \mathbf{v}_b = 0,
+\qquad
+\mathbf{r}_\ell^\top \mathbf{v}_y = 0,
+\qquad \ell=1,2,3.
+\]
+
+Por tanto, las filas de $\mathbf{A}$ deben pertenecer al subespacio
+\[
+\operatorname{span}\{\mathbf{v}_b,\mathbf{v}_y\}^{\perp}.
+\]
+
+
+\subsection{Restricciones algebraicas sobre una fila de $\mathbf{A}$}
+
+Sea un vector genérico
+\[
+\mathbf{r} = [a,b,c,d,e]^\top \in \mathbb{R}^5.
+\]
+
+Para que $\mathbf{r}$ sea ortogonal a
+\[
+\mathbf{v}_b = [1,1,1,0,0]^\top,
+\qquad
+\mathbf{v}_y = [0,0,0,0,1]^\top,
+\]
+debe cumplir
+\[
+\mathbf{r}^\top \mathbf{v}_b = a+b+c = 0,
+\qquad
+\mathbf{r}^\top \mathbf{v}_y = e = 0.
+\]
+
+Por tanto, toda fila válida de la matriz de proyección $\mathbf{A}$ debe tener la forma
+\[
+\mathbf{r} = [a,b,c,d,0]^\top,
+\qquad
+a+b+c=0.
+\]
+
+
+\subsection{Dimensión del subespacio de filas válidas}
+
+Sea
+\[
+\mathbf{r} = [a,b,c,d,e]^\top \in \mathbb{R}^5.
+\]
+
+Las condiciones de ortogonalidad a
+\[
+\mathbf{v}_b = [1,1,1,0,0]^\top,
+\qquad
+\mathbf{v}_y = [0,0,0,0,1]^\top
+\]
+imponen las restricciones
+\[
+a+b+c=0,
+\qquad
+e=0.
+\]
+
+Estas son dos restricciones lineales independientes sobre un espacio de dimensión $5$.
+Por tanto, el conjunto de vectores que las satisface tiene dimensión
+\[
+5-2=3.
+\]
+
+Equivalentemente, puede parametrizarse como
+\[
+\mathbf{r} = [a,b,-a-b,d,0]^\top,
+\]
+donde $a,b,d \in \mathbb{R}$ son libres. En consecuencia, el subespacio de filas
+válidas tiene dimensión $3$.
+
+
+
+\subsection{Construcción de una base ortogonal del subespacio válido}
+
+En la sección anterior se estableció que cualquier fila válida de la matriz de proyección 
+\(\mathbf{A}\in\mathbb{R}^{3\times 5}\) debe pertenecer al subespacio
+\(\operatorname{span}\{\mathbf{v}_b,\mathbf{v}_y\}^{\perp}\), y que toda fila admisible puede escribirse en la forma
+$$
+\mathbf{r}=[a,b,-a-b,d,0]^T
+$$
+lo cual confirma que dicho subespacio tiene dimensión tres. A continuación se construirá una base ortogonal de este subespacio.
+
+Se proponen los siguientes tres vectores:
+$$
+\mathbf{r}_1=[1,-1,0,0,0]^T,\qquad
+\mathbf{r}_2=[1,1,-2,0,0]^T,\qquad
+\mathbf{r}_3=[0,0,0,1,0]^T.
+$$
+
+Para verificar que cada uno pertenece al subespacio válido, se comprueba que son ortogonales a \(\mathbf{v}_b\) y a \(\mathbf{v}_y\):
+
+\[
+\mathbf{r}_i^{\top}\mathbf{v}_b=0,\qquad \mathbf{r}_i^{\top}\mathbf{v}_y=0,\qquad i=1,2,3.
+\]
+
+
+En efecto, se tiene
+\[
+\mathbf{r}_1^{\top}\mathbf{v}_b=1-1+0=0,\quad \mathbf{r}_1^{\top}\mathbf{v}_y=0,
+\]
+\[
+\mathbf{r}_2^{\top}\mathbf{v}_b=1+1-2=0,\quad \mathbf{r}_2^{\top}\mathbf{v}_y=0,
+\]
+\[
+\mathbf{r}_3^{\top}\mathbf{v}_b=0,\quad \mathbf{r}_3^{\top}\mathbf{v}_y=0.
+\]
+Por tanto, los tres vectores pertenecen al subespacio válido.
+
+Se verifica ahora la ortogonalidad entre ellos:
+\[
+\mathbf{r}_1^{\top}\mathbf{r}_2=1\cdot 1+(-1)\cdot 1+0\cdot(-2)=0,
+\]
+\[
+\mathbf{r}_1^{\top}\mathbf{r}_3=0,\qquad \mathbf{r}_2^{\top}\mathbf{r}_3=0.
+\]
+De este modo, los tres vectores son mutuamente ortogonales. Dado que además ninguno de ellos es nulo, se concluye que son linealmente independientes y constituyen una base ortogonal del subespacio.
+
+Procedemos a normalizar cada vector para obtener una base ortonormal:
+
+\[
+\mathbf{u}_1=\frac{1}{\sqrt{2}}[1,-1,0,0,0]^T,\qquad
+=\frac{1}{\sqrt{6}}[1,1,-2,0,0]^T,\qquad
+\mathbf{u}_3=[0,0,0,1,0]^T.
+\]
+
+La matriz de proyección se construye entonces como (alreves?)
+$$
+\mathbf{A}=
+\begin{bmatrix}[
+\mathbf{u}_1^T \\
+\mathbf{u}_2^T \\
+\mathbf{u}_3^T]
+\end{bmatrix}.
+$$
+
+Finalmente, se verifica que
+\[
+\mathbf{A}\mathbf{v}_b=\mathbf{0},\qquad \mathbf{A}\mathbf{v}_y=\mathbf{0},
+\]
+pues cada fila de \(\mathbf{A}\) es ortogonal tanto a \(\mathbf{v}_b\) como a \(\mathbf{v}_y\). 
+
+En consecuencia, se ha construido una base ortonormal del subespacio válido y la matriz \(\mathbf{A}\) cumple las condiciones requeridas para la proyección.
+```
+
+
+### DERIVACION DEL GRADIENTE
+
+\subsection{Estructura de la función de costo del GMM regularizado}
+
+En esta sección se trabajará con la función de costo asociada al modelo de mezcla de gaussianas regularizado. De acuerdo con el enunciado de la tarea, el conjunto de parámetros del modelo está dado por
+\[
+\theta=\{\boldsymbol{\mu}_1,\ldots,\boldsymbol{\mu}_K,\mathbf{\Sigma}_1,\ldots,\mathbf{\Sigma}_K,w_1,\ldots,w_K\},
+\]
+donde \(K\) es el número de gaussianas del modelo, \(\boldsymbol{\mu}_k\) es la media de la \(k\)-ésima componente, \(\mathbf{\Sigma}_k\) es su matriz de covarianza y \(w_k\) es su peso en la mezcla. Además, los pesos deben satisfacer
+\[
+w_k\geq 0,
+\qquad
+\sum_{k=1}^{K} w_k = 1,
+\]
+y la covarianza de cada componente debe ser diagonal con entradas estrictamente positivas.
+
+La función de costo propuesta corresponde a la verosimilitud logarítmica negativa del GMM, complementada con un término de regularización que penaliza la cercanía excesiva entre medias. En consecuencia, se tiene
+\[
+J(\theta)
+=
+-\sum_{i=1}^{m}
+\ln\left(
+\sum_{k=1}^{K}
+w_k\,\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)
+\right)
++
+\lambda
+\sum_{j=1}^{K-1}
+\sum_{k=j+1}^{K}
+\frac{1}{\|\boldsymbol{\mu}_j-\boldsymbol{\mu}_k\|^2},
+\]
+donde \(m\) es el número de datos de entrenamiento y \(\lambda\) es una constante de regularización fija.
+
+Para facilitar la derivación del gradiente, resulta conveniente separar esta expresión en dos partes. La primera corresponde al término de verosimilitud logarítmica negativa,
+\[
+J_{\mathrm{NLL}}(\theta)
+=
+-\sum_{i=1}^{m}
+\ln\left(
+\sum_{k=1}^{K}
+w_k\,\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)
+\right),
+\]
+mientras que la segunda corresponde al término de regularización geométrica,
+\[
+J_{\mathrm{reg}}(\theta)
+=
+\lambda
+\sum_{j=1}^{K-1}
+\sum_{k=j+1}^{K}
+\frac{1}{\|\boldsymbol{\mu}_j-\boldsymbol{\mu}_k\|^2}.
+\]
+
+Por tanto, la función de costo puede escribirse de forma compacta como
+\[
+J(\theta)=J_{\mathrm{NLL}}(\theta)+J_{\mathrm{reg}}(\theta).
+\]
+
+Esta descomposición es importante porque permite analizar por separado el aporte de cada término al gradiente. En particular, el término de regularización depende únicamente de las medias \(\boldsymbol{\mu}_k\), mientras que el término de verosimilitud depende de todos los parámetros del modelo. En consecuencia,
+\[
+\nabla_{\theta}J
+=
+\nabla_{\theta}J_{\mathrm{NLL}}
++
+\nabla_{\theta}J_{\mathrm{reg}}.
+\]
+
+La dificultad principal de la derivación radica en el primer término, ya que la probabilidad de cada dato se expresa como una suma ponderada de gaussianas dentro de un logaritmo. El segundo término, en cambio, introduce una repulsión entre medias que busca evitar el colapso de las componentes y mejorar la separación geométrica del modelo. Además, como el parámetro \(\lambda\) se asume fijo, durante la derivación se trata como una constante.
+
+
+
+
+\subsection{Gradiente respecto a $\boldsymbol{\mu}_k$ del término de verosimilitud}
+
+Se deriva primero el término de verosimilitud logarítmica negativa respecto a las medias, ya que este constituye la parte más instructiva de la derivación y, además, el término de regularización también depende de las medias. Partimos de
+\[
+J_{\mathrm{NLL}}(\theta)
+=
+-\sum_{i=1}^{m}
+\ln\left(
+\sum_{\ell=1}^{K}
+w_\ell\,\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_\ell,\mathbf{\Sigma}_\ell)
+\right).
+\]
+
+Para simplificar la notación, definimos
+\[
+s_i
+=
+\sum_{\ell=1}^{K}
+w_\ell\,\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_\ell,\mathbf{\Sigma}_\ell).
+\]
+Con esta definición, la función de costo puede escribirse como
+\[
+J_{\mathrm{NLL}}(\theta)
+=
+-\sum_{i=1}^{m}\ln s_i.
+\]
+
+Derivando respecto a \(\boldsymbol{\mu}_k\) y aplicando la regla de la cadena, se obtiene
+\[
+\nabla_{\boldsymbol{\mu}_k}J_{\mathrm{NLL}}
+=
+-\sum_{i=1}^{m}
+\frac{1}{s_i}\,
+\nabla_{\boldsymbol{\mu}_k}s_i.
+\]
+
+Ahora bien, en la suma que define \(s_i\), únicamente el término correspondiente a la componente \(k\) depende de \(\boldsymbol{\mu}_k\). Por tanto,
+\[
+\nabla_{\boldsymbol{\mu}_k}s_i
+=
+w_k\,
+\nabla_{\boldsymbol{\mu}_k}
+\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k).
+\]
+
+Para la densidad gaussiana multivariada,
+\[
+\mathcal{N}(\mathbf{v};\boldsymbol{\mu},\mathbf{\Sigma})
+=
+\frac{1}{(2\pi)^{D/2}|\mathbf{\Sigma}|^{1/2}}
+\exp\left(
+-\frac{1}{2}
+(\mathbf{v}-\boldsymbol{\mu})^{\top}
+\mathbf{\Sigma}^{-1}
+(\mathbf{v}-\boldsymbol{\mu})
+\right),
+\]
+la constante de normalización no depende de \(\boldsymbol{\mu}\), por lo que al derivar respecto a la media solo contribuye el exponente. En consecuencia,
+\[
+\nabla_{\boldsymbol{\mu}}
+\mathcal{N}(\mathbf{v};\boldsymbol{\mu},\mathbf{\Sigma})
+=
+\mathcal{N}(\mathbf{v};\boldsymbol{\mu},\mathbf{\Sigma})\,
+\mathbf{\Sigma}^{-1}
+(\mathbf{v}-\boldsymbol{\mu}).
+\]
+
+Aplicando este resultado al término correspondiente a la componente \(k\), se obtiene
+\[
+\nabla_{\boldsymbol{\mu}_k}
+\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)
+=
+\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)\,
+\mathbf{\Sigma}_k^{-1}
+(\mathbf{v}_i-\boldsymbol{\mu}_k).
+\]
+
+Sustituyendo en la derivada de \(J_{\mathrm{NLL}}\), resulta
+\[
+\nabla_{\boldsymbol{\mu}_k}J_{\mathrm{NLL}}
+=
+-\sum_{i=1}^{m}
+\frac{
+w_k\,\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)
+}{
+\sum_{\ell=1}^{K}
+w_\ell\,\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_\ell,\mathbf{\Sigma}_\ell)
+}
+\,
+\mathbf{\Sigma}_k^{-1}
+(\mathbf{v}_i-\boldsymbol{\mu}_k).
+\]
+
+Reconociendo el término de responsabilidad de la componente \(k\) sobre el dato \(i\),
+\[
+r_{ik}
+=
+\frac{
+w_k\,\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)
+}{
+\sum_{\ell=1}^{K}
+w_\ell\,\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_\ell,\mathbf{\Sigma}_\ell)
+},
+\]
+la expresión anterior puede escribirse de manera más compacta como
+\[
+\nabla_{\boldsymbol{\mu}_k}J_{\mathrm{NLL}}
+=
+-\sum_{i=1}^{m}
+r_{ik}\,
+\mathbf{\Sigma}_k^{-1}
+(\mathbf{v}_i-\boldsymbol{\mu}_k).
+\]
+
+Equivalentemente,
+\[
+\nabla_{\boldsymbol{\mu}_k}J_{\mathrm{NLL}}
+=
+\sum_{i=1}^{m}
+r_{ik}\,
+\mathbf{\Sigma}_k^{-1}
+(\boldsymbol{\mu}_k-\mathbf{v}_i).
+\]
+
+Esta última expresión muestra que la actualización de la media de la componente \(k\) está determinada por una suma ponderada de los errores \((\boldsymbol{\mu}_k-\mathbf{v}_i)\), donde los pesos corresponden a las responsabilidades de dicha componente sobre cada dato.
+
+
+
+
+Para derivar respecto a $\boldsymbol{\mu}_k$ el exponente de la gaussiana, considérese
+\[
+g(\boldsymbol{\mu}_k)
+=
+-\frac12
+(\mathbf{v}_i-\boldsymbol{\mu}_k)^\top
+\mathbf{\Sigma}_k^{-1}
+(\mathbf{v}_i-\boldsymbol{\mu}_k).
+\]
+Definiendo
+\[
+\mathbf{d}=\mathbf{v}_i-\boldsymbol{\mu}_k,
+\qquad
+\mathbf{A}=\mathbf{\Sigma}_k^{-1},
+\]
+se tiene
+\[
+g(\boldsymbol{\mu}_k)=-\frac12\,\mathbf{d}^\top\mathbf{A}\mathbf{d}.
+\]
+Como $\mathbf{A}$ es simétrica,
+\[
+\nabla_{\mathbf{d}}(\mathbf{d}^\top\mathbf{A}\mathbf{d})=2\mathbf{A}\mathbf{d}.
+\]
+Además, dado que $\mathbf{d}=\mathbf{v}_i-\boldsymbol{\mu}_k$, se cumple
+\[
+\nabla_{\boldsymbol{\mu}_k}\mathbf{d}=-\mathbf{I}.
+\]
+Por regla de la cadena,
+\[
+\nabla_{\boldsymbol{\mu}_k}
+\left[
+(\mathbf{v}_i-\boldsymbol{\mu}_k)^\top
+\mathbf{\Sigma}_k^{-1}
+(\mathbf{v}_i-\boldsymbol{\mu}_k)
+\right]
+=
+-2\mathbf{\Sigma}_k^{-1}(\mathbf{v}_i-\boldsymbol{\mu}_k).
+\]
+En consecuencia,
+\[
+\nabla_{\boldsymbol{\mu}_k}g(\boldsymbol{\mu}_k)
+=
+\mathbf{\Sigma}_k^{-1}(\mathbf{v}_i-\boldsymbol{\mu}_k).
+\]
+
+
+
+\subsection{Gradiente respecto a $\boldsymbol{\mu}_k$ del término de regularización}
+
+A continuación se deriva el término de regularización respecto a la media $\boldsymbol{\mu}_k$. Recordando la descomposición de la función de costo,
+\[
+J(\theta)=J_{\mathrm{NLL}}(\theta)+J_{\mathrm{reg}}(\theta),
+\]
+el término de regularización está dado por
+\[
+J_{\mathrm{reg}}(\theta)
+=
+\lambda
+\sum_{p=1}^{K-1}
+\sum_{q=p+1}^{K}
+\frac{1}{\|\boldsymbol{\mu}_p-\boldsymbol{\mu}_q\|^2},
+\]
+donde $\lambda$ se considera constante.
+
+Para derivar respecto a $\boldsymbol{\mu}_k$, se estudia primero un término genérico de la forma
+\[
+f(\boldsymbol{\mu}_a,\boldsymbol{\mu}_b)
+=
+\|\boldsymbol{\mu}_a-\boldsymbol{\mu}_b\|^{-2}.
+\]
+Como
+\[
+\|\boldsymbol{\mu}_a-\boldsymbol{\mu}_b\|^2
+=
+(\boldsymbol{\mu}_a-\boldsymbol{\mu}_b)^{\top}
+(\boldsymbol{\mu}_a-\boldsymbol{\mu}_b),
+\]
+si se define
+\[
+\mathbf{d}_{ab}=\boldsymbol{\mu}_a-\boldsymbol{\mu}_b,
+\]
+entonces
+\[
+f=(\mathbf{d}_{ab}^{\top}\mathbf{d}_{ab})^{-1}.
+\]
+
+Aplicando la regla de la cadena,
+\[
+\nabla_{\mathbf{d}_{ab}}f
+=
+-(\mathbf{d}_{ab}^{\top}\mathbf{d}_{ab})^{-2}
+\nabla_{\mathbf{d}_{ab}}(\mathbf{d}_{ab}^{\top}\mathbf{d}_{ab}).
+\]
+Como
+\[
+\nabla_{\mathbf{d}_{ab}}(\mathbf{d}_{ab}^{\top}\mathbf{d}_{ab})=2\mathbf{d}_{ab},
+\]
+se obtiene
+\[
+\nabla_{\mathbf{d}_{ab}}f
+=
+-2\frac{\mathbf{d}_{ab}}{(\mathbf{d}_{ab}^{\top}\mathbf{d}_{ab})^2}
+=
+-2\frac{\boldsymbol{\mu}_a-\boldsymbol{\mu}_b}{\|\boldsymbol{\mu}_a-\boldsymbol{\mu}_b\|^4}.
+\]
+
+Por tanto,
+\[
+\nabla_{\boldsymbol{\mu}_a}
+\|\boldsymbol{\mu}_a-\boldsymbol{\mu}_b\|^{-2}
+=
+-2\frac{\boldsymbol{\mu}_a-\boldsymbol{\mu}_b}{\|\boldsymbol{\mu}_a-\boldsymbol{\mu}_b\|^4},
+\]
+mientras que
+\[
+\nabla_{\boldsymbol{\mu}_b}
+\|\boldsymbol{\mu}_a-\boldsymbol{\mu}_b\|^{-2}
+=
+2\frac{\boldsymbol{\mu}_a-\boldsymbol{\mu}_b}{\|\boldsymbol{\mu}_a-\boldsymbol{\mu}_b\|^4}.
+\]
+
+Ahora, al derivar $J_{\mathrm{reg}}$ respecto a $\boldsymbol{\mu}_k$, solo contribuyen aquellos términos de la suma en los que aparece dicha media. En consecuencia,
+\[
+\nabla_{\boldsymbol{\mu}_k}J_{\mathrm{reg}}
+=
+\lambda
+\sum_{q>k}
+\nabla_{\boldsymbol{\mu}_k}\|\boldsymbol{\mu}_k-\boldsymbol{\mu}_q\|^{-2}
++
+\lambda
+\sum_{p<k}
+\nabla_{\boldsymbol{\mu}_k}\|\boldsymbol{\mu}_p-\boldsymbol{\mu}_k\|^{-2}.
+\]
+
+Sustituyendo las derivadas anteriores y agrupando términos, se obtiene
+\[
+\nabla_{\boldsymbol{\mu}_k}J_{\mathrm{reg}}
+=
+-2\lambda
+\sum_{\substack{j=1\\ j\neq k}}^{K}
+\frac{\boldsymbol{\mu}_k-\boldsymbol{\mu}_j}{\|\boldsymbol{\mu}_k-\boldsymbol{\mu}_j\|^4}.
+\]
+
+Esta expresión muestra que cada media experimenta una fuerza de repulsión respecto a todas las demás medias. En consecuencia, el gradiente total respecto a $\boldsymbol{\mu}_k$ queda dado por
+\[
+\nabla_{\boldsymbol{\mu}_k}J
+=
+\nabla_{\boldsymbol{\mu}_k}J_{\mathrm{NLL}}
++
+\nabla_{\boldsymbol{\mu}_k}J_{\mathrm{reg}},
+\]
+es decir,
+\[
+\nabla_{\boldsymbol{\mu}_k}J
+=
+\sum_{i=1}^{m}
+r_{ik}\,\mathbf{\Sigma}_k^{-1}(\boldsymbol{\mu}_k-\mathbf{v}_i)
+-
+2\lambda
+\sum_{\substack{j=1\\ j\neq k}}^{K}
+\frac{\boldsymbol{\mu}_k-\boldsymbol{\mu}_j}{\|\boldsymbol{\mu}_k-\boldsymbol{\mu}_j\|^4}.
+\]
+
+
+
+
+
+
+
+
+
+\subsection{Gradiente respecto a $w_k$ del termino de verosimilitud}
+Para completar el gradiente del término de verosimilitud logarítmica negativa, se deriva ahora con respecto al peso \(w_k\) de la componente \(k\). Partimos de
+\[
+J_{NLL}(\theta)= -\sum_{i=1}^m \ln(s_i),
+\qquad
+s_i = \sum_{\ell=1}^K w_\ell \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_\ell,\mathbf{\Sigma}_\ell).
+\]
+Aplicando la derivada del logaritmo y la regla de la cadena, se obtiene
+\[
+\frac{\partial J_{NLL}}{\partial w_k}
+=
+-\sum_{i=1}^m \frac{1}{s_i}\frac{\partial s_i}{\partial w_k}.
+\]
+Como \(w_k\) solo aparece en el término correspondiente a la componente \(k\), entonces
+\[
+\frac{\partial s_i}{\partial w_k}
+=
+\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k).
+\]
+Sustituyendo en la expresión anterior,
+\[
+\frac{\partial J_{NLL}}{\partial w_k}
+=
+-\sum_{i=1}^m
+\frac{
+\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)
+}{
+\sum_{\ell=1}^K w_\ell \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_\ell,\mathbf{\Sigma}_\ell)
+}.
+\]
+Ahora, recordando la definición de la responsabilidad
+\[
+r_{ik}
+=
+\frac{
+w_k \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)
+}{
+\sum_{\ell=1}^K w_\ell \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_\ell,\mathbf{\Sigma}_\ell)
+},
+\]
+se puede reescribir
+\[
+\frac{
+\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)
+}{
+\sum_{\ell=1}^K w_\ell \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_\ell,\mathbf{\Sigma}_\ell)
+}
+=
+\frac{r_{ik}}{w_k}.
+\]
+Por lo tanto, el gradiente del término de verosimilitud respecto al peso \(w_k\) queda dado por
+\[
+\frac{\partial J_{NLL}}{\partial w_k}
+=
+-\sum_{i=1}^m \frac{r_{ik}}{w_k}.
+\]
+Finalmente, dado que el término de regularización geométrica depende únicamente de las medias \(\boldsymbol{\mu}_k\), se cumple que
+\[
+\frac{\partial J_{reg}}{\partial w_k}=0.
+\]
+En consecuencia, el gradiente total de la función de costo respecto al peso \(w_k\) es
+\[
+\frac{\partial J}{\partial w_k}
+=
+\frac{\partial J_{NLL}}{\partial w_k}
+=
+-\sum_{i=1}^m \frac{r_{ik}}{w_k}.
+\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\subsection{Derivacion Respecto a los pesos y la covarianza}
+Una vez obtenido el gradiente respecto a las medias, resta derivar la función de costo con respecto a los pesos y a la covarianza diagonal de cada componente. Recordando que
+\[
+J(\theta)=J_{NLL}(\theta)+J_{reg}(\theta),
+\]
+y que el término de regularización depende únicamente de las medias, se tiene que sus derivadas respecto a \(w_k\) y \(\mathbf{\Sigma}_k\) son nulas.
+
+Para los pesos, partimos de
+\[
+J_{NLL}(\theta)= -\sum_{i=1}^m \ln(s_i),
+\qquad
+s_i = \sum_{\ell=1}^K w_\ell \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_\ell,\mathbf{\Sigma}_\ell).
+\]
+Derivando respecto a \(w_k\),
+\[
+\frac{\partial J_{NLL}}{\partial w_k}
+=
+-\sum_{i=1}^m \frac{1}{s_i}\frac{\partial s_i}{\partial w_k}.
+\]
+Como \(w_k\) solo aparece en el término \(k\) de la suma,
+\[
+\frac{\partial s_i}{\partial w_k}
+=
+\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k).
+\]
+Por tanto,
+\[
+\frac{\partial J_{NLL}}{\partial w_k}
+=
+-\sum_{i=1}^m
+\frac{
+\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)
+}{
+\sum_{\ell=1}^K w_\ell \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_\ell,\mathbf{\Sigma}_\ell)
+}.
+\]
+Usando la responsabilidad
+\[
+r_{ik}
+=
+\frac{
+w_k\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)
+}{
+\sum_{\ell=1}^K w_\ell \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_\ell,\mathbf{\Sigma}_\ell)
+},
+\]
+se obtiene
+\[
+\frac{
+\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)
+}{
+\sum_{\ell=1}^K w_\ell \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_\ell,\mathbf{\Sigma}_\ell)
+}
+=
+\frac{r_{ik}}{w_k},
+\]
+y en consecuencia
+\[
+\frac{\partial J}{\partial w_k}
+=
+\frac{\partial J_{NLL}}{\partial w_k}
+=
+-\sum_{i=1}^m \frac{r_{ik}}{w_k}.
+\]
+
+Para la covarianza, dado que el caso exigido es diagonal, escribimos
+\[
+\mathbf{\Sigma}_k=\operatorname{Diag}(\boldsymbol{\sigma}_k),
+\]
+donde
+\[
+\boldsymbol{\sigma}_k=
+\begin{bmatrix}
+\sigma_{k1} & \cdots & \sigma_{kD}
+\end{bmatrix}^{\top},
+\qquad \sigma_{kd}>0.
+\]
+En este caso,
+\[
+\log \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)
+=
+-\frac{D}{2}\log(2\pi)
+-\frac{1}{2}\sum_{d=1}^{D}\log \sigma_{kd}
+-\frac{1}{2}\sum_{d=1}^{D}\frac{(v_{id}-\mu_{kd})^2}{\sigma_{kd}}.
+\]
+Derivando respecto a \(\sigma_{kd}\),
+\[
+\frac{\partial}{\partial \sigma_{kd}}
+\log \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)
+=
+-\frac{1}{2}\frac{1}{\sigma_{kd}}
++\frac{1}{2}\frac{(v_{id}-\mu_{kd})^2}{\sigma_{kd}^2}.
+\]
+En forma vectorial,
+\[
+\nabla_{\boldsymbol{\sigma}_k}
+\log \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)
+=
+\frac{1}{2}
+\left[
+\frac{(\mathbf{v}_i-\boldsymbol{\mu}_k)\odot(\mathbf{v}_i-\boldsymbol{\mu}_k)}
+{\boldsymbol{\sigma}_k\odot\boldsymbol{\sigma}_k}
+-
+\frac{\mathbf{1}}{\boldsymbol{\sigma}_k}
+\right].
+\]
+Entonces,
+\[
+\nabla_{\boldsymbol{\sigma}_k}J_{NLL}
+=
+-\sum_{i=1}^{m} r_{ik}
+\nabla_{\boldsymbol{\sigma}_k}
+\log \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k),
+\]
+y por tanto
+\[
+\nabla_{\boldsymbol{\sigma}_k}J
+=
+\frac{1}{2}
+\sum_{i=1}^{m}
+r_{ik}
+\left[
+\frac{\mathbf{1}}{\boldsymbol{\sigma}_k}
+-
+\frac{(\mathbf{v}_i-\boldsymbol{\mu}_k)\odot(\mathbf{v}_i-\boldsymbol{\mu}_k)}
+{\boldsymbol{\sigma}_k\odot\boldsymbol{\sigma}_k}
+\right].
+\]
+
+\end{document}
+
+
+
+
+
