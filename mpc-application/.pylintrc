@@ -1,5 +1,6 @@
 [MESSAGES CONTROL]
 disable=import-error,no-name-in-module
+generated-members=cv2.*
 
 [FORMAT]
 max-line-length=79
