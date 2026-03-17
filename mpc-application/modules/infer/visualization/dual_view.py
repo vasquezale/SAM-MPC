@@ -38,8 +38,8 @@ class DualVisualizer:
         cv2.imshow(self.FRAME_WINDOW, frame)
 
         prob_gray = (prob_map * 255).astype(np.uint8)
-        prob_colored = cv2.applyColorMap(prob_gray, cv2.COLORMAP_JET)
-        cv2.imshow(self.PROB_WINDOW, prob_colored)
+        
+        cv2.imshow(self.PROB_WINDOW, prob_gray)
 
         return cv2.waitKey(1) & 0xFF
 
