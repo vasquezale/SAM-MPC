@@ -21,7 +21,7 @@ El proyecto ha sido refactorizado siguiendo principios **SOLID** y una arquitect
 *   **`modules/infer/`**: Motores de inferencia optimizados para segmentación en tiempo real.
 *   **`modules/view/`**: Lógica de visualización científica para modelos probabilísticos.
 *   **`shared/`**: Contratos de datos (validación estricta), funciones de proyección y utilidades comunes.
-*   **`tests/`**: Suite completa de **94 pruebas automatizadas** que garantizan la integridad matemática y funcional.
+*   **`tests/`**: Suite completa de **94 pruebas automatizadas** que garantizan la integridad matemática y funcional. Incluye benchmarks de rendimiento con `pytest-benchmark`.
 
 ## 🛠️ Instalación y Configuración
 
