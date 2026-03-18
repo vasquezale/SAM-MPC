@@ -219,7 +219,7 @@ def _gradient_autograd(
         + log_n_t
     )
 
-    nll_t = -torch.logsumexp(log_wn_t, dim=1).sum()
+    nll_t = -torch.logsumexp(log_wn_t, dim=1).sum() / m_s
 
     # Regularisation
     eps = 1e-8
