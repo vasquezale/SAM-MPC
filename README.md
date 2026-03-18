@@ -2,7 +2,7 @@
 
 Este repositorio contiene un ecosistema modular avanzado para la creación de datasets de segmentación y el entrenamiento de **Mapas de Probabilidad de Color (MPC)**. La aplicación integra el modelo **Segment Anything (SAM)** de Meta con una interfaz cinematográfica.
 
-## 🚀 Flujo de Trabajo (End-to-End)
+##  Flujo de Trabajo (End-to-End)
 
 1.  **Captura Inteligente (`capture_app.py`)**: Captura imágenes desde la webcam o cárgalas desde el disco. Genera máscaras de alta precisión usando prompts de IA (SAM).
 2.  **Curación de Datos**: La app genera automáticamente máscaras de 3 valores (**0: Fondo, 255: Objeto, 128: Borde/Ignorar**) usando operadores morfológicos.
@@ -39,7 +39,7 @@ Obtén los checkpoints oficiales de Meta (por defecto descarga `vit_b` para mayo
 ./download_sam.sh
 ```
 
-## 🖥️ Guía de Uso Rápido
+##  Guía de Uso Rápido
 
 ### Lanzar Captura
 ```bash
@@ -48,17 +48,33 @@ uv run capture_app.py --model models/sam_vit_b_01ec64.pth
 
 ### Entrenar Modelo GMM
 ```bash
+# Entrenamiento estándar (Proyecta R^5 -> R^3 usando matriz A)
 uv run train_app.py --type gmm --k 4 --lambda 0.01
+
+# Entrenamiento en alta dimensión (Usa R,G,B,x,y directamente)
+uv run train_app.py --type gmm --k 6 --no-project
 ```
 
-### Ejecutar Inferencia GMM
+### Ejecutar Inferencia con Refinamiento
 ```bash
-uv run infer_app.py --model models/model.npz
+# Inferencia con Refinamiento Bayesiano para suavizar la máscara
+uv run infer_app.py --model models/model.npz --iterations 5 --sigma 1.0
 ```
 
-### Visualizar Modelo
+### Visualización Científica (Avanzado)
+Herramienta para inspeccionar las distribuciones aprendidas en el espacio de color y posición:
 ```bash
-uv run view_app.py --model models/model.npz
+# Inspección total: Genera una cuadrícula con todos los pares de dimensiones (RGBxy)
+uv run view_app.py --model models/model.npz --all-pairs
+
+# Análisis de Color 3D: Proyección interactiva en cubo RGB
+uv run view_app.py --model models/model.npz --dims R G B
+
+# Comparativa: Visualizar la distribución del Fondo (Background)
+uv run view_app.py --model models/model.npz --class background --all-pairs
+
+# Modo No-Interactivo: Guardar diagnóstico para el reporte
+uv run view_app.py --model models/model.npz --all-pairs --save diagnostic_plot.png
 ```
 
 ### Generar Reporte de Tarea
