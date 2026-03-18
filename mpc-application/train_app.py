@@ -19,6 +19,7 @@ from typing import List, Tuple
 
 import cv2
 import numpy as np
+import matplotlib.pyplot as plt
 
 from modules.train.feature_extractor import (
     extract_features,
@@ -75,6 +76,12 @@ def parse_args() -> argparse.Namespace:
         "--no-project", dest="project",
         action="store_false", default=True,
         help="Skip projection A (use z in R^5)",
+    )
+    parser.add_argument(
+        "--plot-history",
+        type=str,
+        default="models/training_diagnostic.png",
+        help="Path to save training cost history plot.",
     )
     return parser.parse_args()
 
@@ -170,9 +177,13 @@ def main() -> None:
             pix_obj_t = pix_obj
             pix_bg_t = pix_bg
             dim = 5
-        _train_gmm(
+        h_obj, h_bg = _train_gmm(
             args, pix_obj_t, pix_bg_t, dim, mat_a,
         )
+        if args.plot_history:
+            _plot_training_history(
+                h_obj, h_bg, args.plot_history
+            )
     else:
         # Histograms always use full 5-D features
         # (contract requires hist_x and hist_y)
@@ -190,7 +201,7 @@ def _train_gmm(
     pix_bg: np.ndarray,
     dim: int,
     mat_a: np.ndarray,
-) -> None:
+) -> Tuple[List[float], List[float]]:
     """Train and save GMM models."""
     print(
         f"Training GMM (K={args.k}, "
@@ -224,6 +235,26 @@ def _train_gmm(
     print(f"Model saved to {args.model}")
 
     _save_homography_to_data(args.data, mat_a)
+
+    return h_obj, h_bg
+
+
+def _plot_training_history(
+    h_obj: List[float],
+    h_bg: List[float],
+    path: str,
+) -> None:
+    """Plot GMM training cost history."""
+    plt.figure(figsize=(10, 6))
+    plt.plot(h_obj, label="Object Cost (J)", color="blue")
+    plt.plot(h_bg, label="Background Cost (J)", color="red")
+    plt.xlabel("Iteration")
+    plt.ylabel("Cost J (NLL + Regularization)")
+    plt.title("GMM Training Convergence")
+    plt.legend()
+    plt.grid(True, alpha=0.3)
+    plt.savefig(path, dpi=150, bbox_inches="tight")
+    print(f"Training history plot saved to {path}")
 
 
 def _train_histogram(

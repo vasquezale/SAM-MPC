@@ -6,7 +6,7 @@ Este repositorio contiene un ecosistema modular avanzado para la creación de da
 
 1.  **Captura Inteligente (`capture_app.py`)**: Captura imágenes desde la webcam o cárgalas desde el disco. Genera máscaras de alta precisión usando prompts de IA (SAM).
 2.  **Curación de Datos**: La app genera automáticamente máscaras de 3 valores (**0: Fondo, 255: Objeto, 128: Borde/Ignorar**) usando operadores morfológicos.
-3.  **Entrenamiento (`train_app.py`)**: Procesa el dataset para entrenar modelos de **GMM (Gaussian Mixture Models)** e Histogramas, con proyección de color opcional (matriz A).
+3.  **Entrenamiento (`train_app.py`)**: Procesa el dataset para entrenar modelos de **GMM (Gaussian Mixture Models)** e Histogramas, con proyección de color opcional (matriz A). Genera una **curva de aprendizaje** para diagnosticar la convergencia del costo.
 4.  **Inferencia en Tiempo Real (`infer_app.py`)**: Aplica el modelo entrenado sobre el flujo de la cámara para segmentar el objeto en tiempo real.
 5.  **Visualización GMM (`view_app.py`)**: Herramienta interactiva para visualizar las distribuciones GMM en el espacio de color (3D o marginales 2D con rango 3-sigma).
 6.  **Generación de Resultados (`scripts/generate_results.py`)**: Automatiza la creación de gráficas y tablas para el informe final (`RESULTS.md`).
