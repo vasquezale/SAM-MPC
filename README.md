@@ -82,5 +82,98 @@ uv run view_app.py --model models/model.npz --all-pairs --save diagnostic_plot.p
 uv run scripts/generate_results.py
 ```
 
+## 📖 Referencia de CLI
+
+A continuación se detallan todas las opciones disponibles para cada aplicación. Haz clic en cada sección para expandirla.
+
+<details>
+<summary><b>capture_app.py</b> — Anotación asistida por SAM</summary>
+
+```text
+usage: capture_app.py [-h] --model MODEL [--data DATA] [--border BORDER]
+
+options:
+  -h, --help       show this help message and exit
+  --model MODEL    Ruta al checkpoint .pth de SAM
+  --data DATA      Directorio raiz de datos
+  --border BORDER  Ancho del borde morfologico (px)
+```
+</details>
+
+<details>
+<summary><b>train_app.py</b> — Entrenamiento de modelos GMM e Histograma</summary>
+
+```text
+usage: train_app.py [-h] [--data DATA] [--model MODEL]
+                    [--type {gmm,histogram}] [--k K] [--lambda LAMBDA_REG]
+                    [--lr LR] [--iter N_ITER] [--seed SEED] [--no-project]
+                    [--plot-history PLOT_HISTORY]
+
+options:
+  -h, --help            show this help message and exit
+  --data DATA           Root data directory (default: ./data)
+  --model MODEL         Output model path
+  --type {gmm,histogram}
+                        Model type (default: gmm)
+  --k K                 GMM components (default: 4)
+  --lambda LAMBDA_REG   Regularisation weight (default: 0.01)
+  --lr LR               Learning rate (default: 0.001)
+  --iter N_ITER         GD iterations (default: 100)
+  --seed SEED           Random seed (default: 42)
+  --no-project          Skip projection A (use z in R^5)
+  --plot-history PLOT_HISTORY
+                        Path to save training cost history plot.
+```
+</details>
+
+<details>
+<summary><b>infer_app.py</b> — Inferencia en tiempo real</summary>
+
+```text
+usage: infer_app.py [-h] --model MODEL [--camera CAMERA] [--no-project]
+                    [--iterations ITERATIONS] [--kernel-size KERNEL_SIZE]
+                    [--sigma SIGMA] [--fps-limit FPS_LIMIT] [--width WIDTH]
+                    [--height HEIGHT]
+
+options:
+  -h, --help            show this help message and exit
+  --model MODEL         Path to trained model (.npz)
+  --camera CAMERA       Camera device index (default: 0)
+  --no-project          Disable projection matrix (use 5D features)
+  --iterations ITERATIONS
+                        Bayesian refinement iterations (default: 0)
+  --kernel-size KERNEL_SIZE
+                        Gaussian kernel size for refinement (default: 5)
+  --sigma SIGMA         Gaussian sigma for refinement (default: 1.0)
+  --fps-limit FPS_LIMIT
+                        Limit FPS (0 = no limit, default: 0)
+  --width WIDTH         Camera frame width (default: 640)
+  --height HEIGHT       Camera frame height (default: 480)
+```
+</details>
+
+<details>
+<summary><b>view_app.py</b> — Visualización de distribuciones</summary>
+
+```text
+usage: view_app.py [-h] --model MODEL [--type {gmm,histogram,auto}]
+                   [--class {object,background,bg}] [--dims DIMS [DIMS ...]]
+                   [--all-pairs] [--save SAVE] [--interactive]
+
+options:
+  -h, --help            show this help message and exit
+  --model MODEL         Path to trained model (.npz)
+  --type {gmm,histogram,auto}
+                        Model type (auto-detect if not specified)
+  --class {object,background,bg}
+                        Which class to visualize
+  --dims DIMS [DIMS ...]
+                        Dimensions to visualize (e.g., R G B)
+  --all-pairs           Show all 2D dimension pairs
+  --save SAVE           Save figure to file
+  --interactive         Show interactive plot (default: True)
+```
+</details>
+
 ---
 **Nota Técnica**: El sistema de visualización GMM utiliza un rango dinámico de **3-sigma** para garantizar que las distribuciones sean visibles independientemente de su varianza, y el motor de inferencia ha sido corregido para alinear las coordenadas espaciales con el entrenamiento.
