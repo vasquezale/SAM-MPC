@@ -97,14 +97,18 @@ class GMMViewer(BaseViewer):
         self, ax, fig, mu_d, cov_d, dims,
     ) -> None:
         """Draw 2D contour plot of GMM marginal."""
+        # Usar rango 3-sigma para asegurar que la distribución sea visible
+        x_std = np.sqrt(cov_d[:, 0, 0].max())
+        y_std = np.sqrt(cov_d[:, 1, 1].max())
+
         x_range = np.linspace(
-            mu_d[:, 0].min() - 0.2,
-            mu_d[:, 0].max() + 0.2,
+            mu_d[:, 0].min() - 3 * x_std,
+            mu_d[:, 0].max() + 3 * x_std,
             100,
         )
         y_range = np.linspace(
-            mu_d[:, 1].min() - 0.2,
-            mu_d[:, 1].max() + 0.2,
+            mu_d[:, 1].min() - 3 * y_std,
+            mu_d[:, 1].max() + 3 * y_std,
             100,
         )
         grid_x, grid_y = np.meshgrid(x_range, y_range)

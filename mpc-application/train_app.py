@@ -223,6 +223,8 @@ def _train_gmm(
     )
     print(f"Model saved to {args.model}")
 
+    _save_homography_to_data(args.data, mat_a)
+
 
 def _train_histogram(
     args: argparse.Namespace,
@@ -246,6 +248,15 @@ def _train_histogram(
         m_obj.to_dict(), m_bg.to_dict(),
     )
     print(f"Model saved to {args.model}")
+
+    _save_homography_to_data(args.data, mat_a)
+
+
+def _save_homography_to_data(data_dir: str, mat_a: np.ndarray) -> None:
+    """Save homography matrix A to data directory."""
+    homography_path = os.path.join(data_dir, "homography.npz")
+    np.savez(homography_path, A=mat_a)
+    print(f"Homography matrix saved to {homography_path}")
 
 
 if __name__ == "__main__":
