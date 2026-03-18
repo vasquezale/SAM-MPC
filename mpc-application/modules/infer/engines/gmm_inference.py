@@ -117,8 +117,11 @@ class GMMInference(IInference):
         )
 
         if self._prior is not None:
-            prob = prob * self._prior
-            prob = prob / (prob.max() + 1e-8)
+            prior = np.maximum(self._prior, 1e-12)
+            anti_prior = np.maximum(1.0 - self._prior, 1e-12)
+            prob = (prob * prior) / (
+                prob * prior + (1.0 - prob) * anti_prior
+            )
 
         return np.clip(prob, 0, 1).astype(np.float32)
 

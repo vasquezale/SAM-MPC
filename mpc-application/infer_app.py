@@ -24,6 +24,7 @@ import cv2
 import numpy as np
 
 from modules.infer.engines.gmm_inference import GMMInference
+from modules.infer.engines.histogram_inference import (HistogramInference,)
 from modules.infer.capture.camera_capture import CameraCapture
 from modules.infer.refinement.bayesian_refiner import BayesianRefiner
 from modules.infer.visualization.dual_view import DualVisualizer
@@ -118,16 +119,26 @@ def main() -> int:
         projection = build_projection_matrix()
 
     try:
-        model_dict = np.load(args.model, allow_pickle=True)
-        if str(model_dict.get("model_type", "")) != "gmm":
+        model_dict = np.load(
+            args.model, allow_pickle=True
+        )
+        model_type = str(
+            model_dict.get("model_type", "unknown")
+        )
+
+        if model_type == "gmm":
+            inference = GMMInference(
+                args.model, projection
+            )
+        elif model_type == "histogram":
+            inference = HistogramInference(args.model)
+        else:
             print(
-                "Error: infer only supports GMM models. "
-                "Use --type gmm in train_app.py",
+                f"Error: unknown model type '{model_type}'",
                 file=sys.stderr,
             )
             return 1
-        inference = GMMInference(args.model, projection)
-        
+
     except FileNotFoundError as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
