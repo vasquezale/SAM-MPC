@@ -42,22 +42,32 @@ class BayesianRefiner(IRefiner):
         )
         self.kernel = self.kernel @ self.kernel.T
 
+    def smooth(self, prob_map: np.ndarray) -> np.ndarray:
+        """Apply one step of Gaussian spatial smoothing.
+
+        Args:
+            prob_map: Probability map with shape (H, W).
+
+        Returns:
+            Smoothed probability map with same shape.
+        """
+        return cv2.filter2D(
+            prob_map.astype(np.float32), -1, self.kernel
+        )
+
     def refine(
         self,
         prob_map: np.ndarray,
         iterations: int,
     ) -> np.ndarray:
-        """Apply iterative refinement to probability map.
-
-        The refinement applies spatial smoothing as a prior:
-        p(x)_t+1 = p(x|obj) * smoothed(p(x)_t)
+        """Apply iterative spatial smoothing to probability map.
 
         Args:
             prob_map: Current probability map with shape (H, W).
-            iterations: Number of refinement iterations.
+            iterations: Number of smoothing iterations.
 
         Returns:
-            Refined probability map with same shape.
+            Smoothed probability map with same shape.
         """
         if iterations <= 0:
             return prob_map
@@ -65,8 +75,6 @@ class BayesianRefiner(IRefiner):
         result = prob_map.copy()
 
         for _ in range(iterations):
-            smoothed = cv2.filter2D(result, -1, self.kernel)
-            result = result * smoothed
-            result = result / (result.max() + 1e-8)
+            result = self.smooth(result)
 
-        return np.clip(result, 0, 1)
+        return np.clip(result, 0, 1).astype(np.float32)

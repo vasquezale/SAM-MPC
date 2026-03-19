@@ -173,8 +173,11 @@ def main() -> int:
 
             prob_map = inference.predict(frame)
 
+            for _ in range(args.iterations):
+                inference.set_prior(refiner.smooth(prob_map))
+                prob_map = inference.predict(frame)
             if args.iterations > 0:
-                prob_map = refiner.refine(prob_map, args.iterations)
+                inference.clear_prior()
 
             key = visualizer.show(frame, prob_map)
 
