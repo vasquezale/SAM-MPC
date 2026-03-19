@@ -58,7 +58,7 @@ def plot_all_pairs(viewer: ViewerType) -> plt.Figure:
         Figure with all pairs.
     """
     info = viewer.get_model_info()
-    n_dims = info["dimensions"]
+    n_dims = info.get("dimensions", 5)
     dimensions = list(range(n_dims))
     pairs = list(combinations(dimensions, 2))
     n_pairs = len(pairs)
@@ -115,7 +115,7 @@ def main() -> int:
 
         info = viewer.get_model_info()
         print(f"Model info: {info}")
-        n_dims = info["dimensions"]
+        n_dims = info.get("dimensions", 5)
 
         if args.all_pairs:
             fig = plot_all_pairs(viewer)
