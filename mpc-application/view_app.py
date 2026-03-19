@@ -57,7 +57,10 @@ def plot_all_pairs(viewer: ViewerType) -> plt.Figure:
     Returns:
         Figure with all pairs.
     """
-    dimensions = [0, 1, 2, 3, 4]
+    info = viewer.get_model_info()
+    n_dims = info.get("dimensions", 5)
+    dimensions = list(range(n_dims))
+    pairs = list(combinations(dimensions, 2))
     pairs = list(combinations(dimensions, 2))
     n_pairs = len(pairs)
 
