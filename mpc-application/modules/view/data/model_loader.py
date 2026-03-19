@@ -97,6 +97,8 @@ def parse_args() -> argparse.Namespace:
 
 DIMENSION_MAP = {
     "R": 0, "G": 1, "B": 2, "x": 3, "y": 4,
+    "PROJ 0": 0, "PROJ 1": 1, "PROJ 2": 2,
+    "P0": 0, "P1": 1, "P2": 2,
 }
 
 
@@ -105,7 +107,7 @@ def parse_dims(dims: List[str]) -> List[int]:
 
     Args:
         dims: List of dimension strings
-            (e.g., ['R', 'G', 'B']).
+            (e.g., ['R', 'G', 'B', 'P0', 'Proj 1']).
 
     Returns:
         List of dimension indices.
@@ -115,6 +117,11 @@ def parse_dims(dims: List[str]) -> List[int]:
     """
     result = []
     for dim_str in dims:
+        # Check if it's a direct digit
+        if dim_str.isdigit():
+            result.append(int(dim_str))
+            continue
+
         key = dim_str.upper()
         if key in DIMENSION_MAP:
             result.append(DIMENSION_MAP[key])

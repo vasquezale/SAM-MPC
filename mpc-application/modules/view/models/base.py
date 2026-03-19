@@ -59,8 +59,7 @@ class BaseViewer(ABC):
             Dictionary with model type and parameters.
         """
 
-    @staticmethod
-    def validate_dims(dims: Tuple[int, ...]) -> None:
+    def validate_dims(self, dims: Tuple[int, ...]) -> None:
         """Validate dimension indices.
 
         Args:
@@ -73,16 +72,19 @@ class BaseViewer(ABC):
             raise ValueError(
                 "Must specify 2 or 3 dimensions"
             )
+        
+        info = self.get_model_info()
+        n_dims = info["dimensions"]
+        
         for dim in dims:
-            n_labels = len(BaseViewer.DIMENSION_LABELS)
-            if dim < 0 or dim >= n_labels:
+            if dim < 0 or dim >= n_dims:
                 raise ValueError(
                     f"Dimension {dim} out of range. "
-                    f"Must be 0-{n_labels - 1}"
+                    f"Must be 0-{n_dims - 1}"
                 )
 
-    @staticmethod
     def get_dimension_labels(
+        self,
         dims: Tuple[int, ...],
     ) -> List[str]:
         """Get string labels for dimension indices.
@@ -93,7 +95,12 @@ class BaseViewer(ABC):
         Returns:
             List of dimension labels.
         """
-        return [
-            BaseViewer.DIMENSION_LABELS[d]
-            for d in dims
-        ]
+        info = self.get_model_info()
+        n_dims = info["dimensions"]
+
+        if n_dims == 3:
+            labels = ("Proj 0", "Proj 1", "Proj 2")
+        else:
+            labels = ("R", "G", "B", "x", "y")
+
+        return [labels[d] for d in dims]

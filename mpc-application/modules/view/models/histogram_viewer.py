@@ -171,7 +171,8 @@ class HistogramViewer(BaseViewer):
         """
         return {
             "type": "histogram",
-            "dimensions": {
+            "dimensions": 5,
+            "bins": {
                 k: len(v)
                 for k, v in self.histograms.items()
             },

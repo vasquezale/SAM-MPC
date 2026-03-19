@@ -212,7 +212,8 @@ class TestHistogramViewerPlot:
         viewer = HistogramViewer(hm.to_dict())
         info = viewer.get_model_info()
         assert info["type"] == "histogram"
-        assert info["dimensions"]["R"] == 32
+        assert info["dimensions"] == 5
+        assert info["bins"]["R"] == 32
 
 
 # ── base viewer ──────────────────────────────────────
@@ -221,22 +222,32 @@ class TestHistogramViewerPlot:
 class TestBaseViewer:
     """BaseViewer validation utilities."""
 
-    def test_validate_dims_valid(self) -> None:
-        """Valid dims pass validation."""
-        BaseViewer.validate_dims((0, 1))
-        BaseViewer.validate_dims((0, 1, 2))
+    @pytest.fixture
+    def viewer(self) -> GMMViewer:
+        """Create a dummy GMM viewer for validation tests."""
+        params = {
+            "mu": np.zeros((2, 5)),
+            "L": np.repeat(np.eye(5)[None, ...], 2, axis=0),
+            "alpha": np.zeros(2),
+        }
+        return GMMViewer(params)
 
-    def test_validate_dims_invalid_count(self) -> None:
+    def test_validate_dims_valid(self, viewer: GMMViewer) -> None:
+        """Valid dims pass validation."""
+        viewer.validate_dims((0, 1))
+        viewer.validate_dims((0, 1, 2))
+
+    def test_validate_dims_invalid_count(self, viewer: GMMViewer) -> None:
         """Single dim raises ValueError."""
         with pytest.raises(ValueError):
-            BaseViewer.validate_dims((0,))
+            viewer.validate_dims((0,))
 
-    def test_validate_dims_out_of_range(self) -> None:
+    def test_validate_dims_out_of_range(self, viewer: GMMViewer) -> None:
         """Dim >= 5 raises ValueError."""
         with pytest.raises(ValueError):
-            BaseViewer.validate_dims((0, 5))
+            viewer.validate_dims((0, 5))
 
     def test_parse_dims(self) -> None:
         """parse_dims converts strings to indices."""
-        result = parse_dims(["R", "G", "B"])
-        assert result == [0, 1, 2]
+        result = parse_dims(["R", "G", "B", "Proj 0", "P1", "2"])
+        assert result == [0, 1, 2, 0, 1, 2]

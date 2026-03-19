@@ -57,7 +57,9 @@ def plot_all_pairs(viewer: ViewerType) -> plt.Figure:
     Returns:
         Figure with all pairs.
     """
-    dimensions = [0, 1, 2, 3, 4]
+    info = viewer.get_model_info()
+    n_dims = info["dimensions"]
+    dimensions = list(range(n_dims))
     pairs = list(combinations(dimensions, 2))
     n_pairs = len(pairs)
 
@@ -113,17 +115,25 @@ def main() -> int:
 
         info = viewer.get_model_info()
         print(f"Model info: {info}")
+        n_dims = info["dimensions"]
 
         if args.all_pairs:
             fig = plot_all_pairs(viewer)
         else:
-            dim_indices = parse_dims(args.dims)
+            # If model is 3D and we have default ["R", "G"], map to [0, 1]
+            if n_dims == 3 and args.dims == ["R", "G"]:
+                dim_indices = [0, 1]
+                dim_names = ["Proj 0", "Proj 1"]
+            else:
+                dim_indices = parse_dims(args.dims)
+                dim_names = args.dims
+
             if len(dim_indices) == 1:
                 dim_indices = [
                     dim_indices[0], dim_indices[0],
                 ]
             print(
-                f"Plotting dimensions: {args.dims} "
+                f"Plotting dimensions: {dim_names} "
                 f"-> indices {dim_indices}"
             )
             fig = viewer.plot_marginal(

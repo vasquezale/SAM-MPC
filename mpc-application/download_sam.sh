@@ -26,13 +26,9 @@ if [ "$1" == "huge" ]; then
 fi
 
 # Descargar modelo
-if [ -f "$MODEL_FILE" ]; then
-    echo "✅ El modelo $MODEL_FILE ya existe. Saltando descarga."
-else
-    echo "📥 Descargando desde: $MODEL_URL"
-    # Usamos -c para continuar la descarga si se interrumpe
-    wget -c -O "$MODEL_FILE" "$MODEL_URL"
-fi
+echo "📥 Descargando desde: $MODEL_URL"
+# Usamos -c para continuar la descarga si se interrumpe
+wget -c -O "$MODEL_FILE" "$MODEL_URL"
 
 # Verificar que el modelo existe y no está vacío
 if [ -s "$MODEL_FILE" ]; then
