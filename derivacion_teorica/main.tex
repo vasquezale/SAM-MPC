@@ -193,7 +193,7 @@ Procedemos a normalizar cada vector para obtener una base ortonormal:
 \mathbf{u}_3=[0,0,0,1,0]^T.
 \]
 
-La matriz de proyección se construye entonces como (alreves?)
+La matriz de proyección se construye entonces como 
 $$
 \mathbf{A}=
 \begin{bmatrix}[
@@ -213,7 +213,6 @@ En consecuencia, se ha construido una base ortonormal del subespacio válido y l
 ```
 
 
-### DERIVACION DEL GRADIENTE
 
 \subsection{Estructura de la función de costo del GMM regularizado}
 
@@ -585,74 +584,6 @@ r_{ik}\,\mathbf{\Sigma}_k^{-1}(\boldsymbol{\mu}_k-\mathbf{v}_i)
 
 
 
-\subsection{Gradiente respecto a $w_k$ del termino de verosimilitud}
-Para completar el gradiente del término de verosimilitud logarítmica negativa, se deriva ahora con respecto al peso \(w_k\) de la componente \(k\). Partimos de
-\[
-J_{NLL}(\theta)= -\sum_{i=1}^m \ln(s_i),
-\qquad
-s_i = \sum_{\ell=1}^K w_\ell \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_\ell,\mathbf{\Sigma}_\ell).
-\]
-Aplicando la derivada del logaritmo y la regla de la cadena, se obtiene
-\[
-\frac{\partial J_{NLL}}{\partial w_k}
-=
--\sum_{i=1}^m \frac{1}{s_i}\frac{\partial s_i}{\partial w_k}.
-\]
-Como \(w_k\) solo aparece en el término correspondiente a la componente \(k\), entonces
-\[
-\frac{\partial s_i}{\partial w_k}
-=
-\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k).
-\]
-Sustituyendo en la expresión anterior,
-\[
-\frac{\partial J_{NLL}}{\partial w_k}
-=
--\sum_{i=1}^m
-\frac{
-\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)
-}{
-\sum_{\ell=1}^K w_\ell \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_\ell,\mathbf{\Sigma}_\ell)
-}.
-\]
-Ahora, recordando la definición de la responsabilidad
-\[
-r_{ik}
-=
-\frac{
-w_k \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)
-}{
-\sum_{\ell=1}^K w_\ell \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_\ell,\mathbf{\Sigma}_\ell)
-},
-\]
-se puede reescribir
-\[
-\frac{
-\mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_k,\mathbf{\Sigma}_k)
-}{
-\sum_{\ell=1}^K w_\ell \mathcal{N}(\mathbf{v}_i;\boldsymbol{\mu}_\ell,\mathbf{\Sigma}_\ell)
-}
-=
-\frac{r_{ik}}{w_k}.
-\]
-Por lo tanto, el gradiente del término de verosimilitud respecto al peso \(w_k\) queda dado por
-\[
-\frac{\partial J_{NLL}}{\partial w_k}
-=
--\sum_{i=1}^m \frac{r_{ik}}{w_k}.
-\]
-Finalmente, dado que el término de regularización geométrica depende únicamente de las medias \(\boldsymbol{\mu}_k\), se cumple que
-\[
-\frac{\partial J_{reg}}{\partial w_k}=0.
-\]
-En consecuencia, el gradiente total de la función de costo respecto al peso \(w_k\) es
-\[
-\frac{\partial J}{\partial w_k}
-=
-\frac{\partial J_{NLL}}{\partial w_k}
-=
--\sum_{i=1}^m \frac{r_{ik}}{w_k}.
-\]
 
 
 
@@ -796,8 +727,170 @@ r_{ik}
 \right].
 \]
 
-\end{document}
 
+
+\subsection{Reparametrización de los pesos mediante softmax}
+
+En la sección anterior se obtuvo el gradiente de la función de costo respecto a los pesos directos $w_k$. Sin embargo, los pesos del GMM deben satisfacer las restricciones
+\[
+w_k \geq 0, \qquad \sum_{k=1}^{K} w_k = 1.
+\]
+Para garantizar ambas condiciones de forma automática durante la optimización, se introduce la reparametrización mediante softmax. Se definen parámetros libres $\alpha_k \in \mathbb{R}$ (sin restricciones) tales que
+\[
+w_k = \mathrm{softmax}(\boldsymbol{\alpha})_k = \frac{\exp(\alpha_k)}{\sum_{j=1}^{K} \exp(\alpha_j)}.
+\]
+De este modo, los parámetros que se optimizan por descenso de gradiente son los $\alpha_k$, no los $w_k$ directamente.
+
+Para obtener el gradiente respecto a $\alpha_k$, se aplica la regla de la cadena:
+\[
+\frac{\partial J}{\partial \alpha_k}
+=
+\sum_{j=1}^{K}
+\frac{\partial J}{\partial w_j}
+\frac{\partial w_j}{\partial \alpha_k}.
+\]
+
+La derivada parcial de la función softmax respecto a sus entradas es
+\[
+\frac{\partial w_j}{\partial \alpha_k}
+=
+w_j(\delta_{jk} - w_k),
+\]
+donde $\delta_{jk}$ es la delta de Kronecker.
+
+Sustituyendo el resultado obtenido anteriormente para $\partial J / \partial w_j$, se tiene
+\[
+\frac{\partial J}{\partial \alpha_k}
+=
+\sum_{j=1}^{K}
+\left(
+-\frac{N_j}{w_j}
+\right)
+w_j(\delta_{jk} - w_k),
+\]
+donde $N_k = \sum_{i=1}^{m} r_{ik}$ es la suma de responsabilidades de la componente $k$. Simplificando,
+\[
+\frac{\partial J}{\partial \alpha_k}
+=
+-\sum_{j=1}^{K}
+N_j(\delta_{jk} - w_k)
+=
+-N_k + w_k \sum_{j=1}^{K} N_j.
+\]
+Como $\sum_{j=1}^{K} N_j = \sum_{j=1}^{K} \sum_{i=1}^{m} r_{ij} = m$, pues las responsabilidades suman uno sobre las componentes para cada dato, se obtiene finalmente
+\[
+\boxed{
+\frac{\partial J}{\partial \alpha_k}
+=
+m\, w_k - N_k.
+}
+\]
+
+Esta es la expresión implementada en el código. Nótese que cuando el modelo está bien ajustado, $N_k \approx m\, w_k$ y el gradiente se aproxima a cero, lo cual es consistente con la condición de estacionariedad.
+
+
+\subsection{Reparametrización de la covarianza mediante factorización de Cholesky diagonal}
+
+En la sección 1.10 se derivó el gradiente respecto a las varianzas diagonales $\sigma_{kd}$. Sin embargo, la covarianza diagonal debe satisfacer $\sigma_{kd} > 0$ para todo $k$ y $d$. Para garantizar esta condición durante la optimización, se introduce la parametrización
+\[
+\sigma_{kd} = l_{kd}^2, \qquad l_{kd} \in \mathbb{R},
+\]
+de modo que $\sigma_{kd} > 0$ se cumple automáticamente siempre que $l_{kd} \neq 0$. Equivalentemente, en notación matricial,
+\[
+\mathbf{\Sigma}_k = \mathbf{L}_k \mathbf{L}_k^{\top},
+\qquad
+\mathbf{L}_k = \mathrm{Diag}(l_{k1}, \ldots, l_{kD}).
+\]
+
+Los parámetros que se optimizan son los $l_{kd}$, no los $\sigma_{kd}$ directamente. Aplicando la regla de la cadena,
+\[
+\frac{\partial J}{\partial l_{kd}}
+=
+\frac{\partial J}{\partial \sigma_{kd}}
+\cdot
+\frac{\partial \sigma_{kd}}{\partial l_{kd}}
+=
+\frac{\partial J}{\partial \sigma_{kd}}
+\cdot 2\, l_{kd}.
+\]
+
+Del resultado de la sección 1.10, el gradiente respecto a $\sigma_{kd}$ es
+\[
+\frac{\partial J}{\partial \sigma_{kd}}
+=
+\frac{1}{2}
+\sum_{i=1}^{m}
+r_{ik}
+\left[
+\frac{1}{\sigma_{kd}}
+-
+\frac{(v_{id} - \mu_{kd})^2}{\sigma_{kd}^2}
+\right].
+\]
+
+Sustituyendo $\sigma_{kd} = l_{kd}^2$ y multiplicando por $2\, l_{kd}$,
+\[
+\frac{\partial J}{\partial l_{kd}}
+=
+\frac{1}{2}
+\sum_{i=1}^{m}
+r_{ik}
+\left[
+\frac{1}{l_{kd}^2}
+-
+\frac{(v_{id} - \mu_{kd})^2}{l_{kd}^4}
+\right]
+\cdot 2\, l_{kd}.
+\]
+
+Simplificando cada término por separado,
+\[
+\frac{1}{l_{kd}^2} \cdot 2\, l_{kd} = \frac{2}{l_{kd}},
+\qquad
+\frac{(v_{id} - \mu_{kd})^2}{l_{kd}^4} \cdot 2\, l_{kd} = \frac{2(v_{id} - \mu_{kd})^2}{l_{kd}^3}.
+\]
+
+Por tanto,
+\[
+\frac{\partial J}{\partial l_{kd}}
+=
+\sum_{i=1}^{m}
+r_{ik}
+\left[
+\frac{1}{l_{kd}}
+-
+\frac{(v_{id} - \mu_{kd})^2}{l_{kd}^3}
+\right].
+\]
+
+Definiendo $S_{kd} = \sum_{i=1}^{m} r_{ik}(v_{id} - \mu_{kd})^2$, la expresión se simplifica a
+\[
+\boxed{
+\frac{\partial J}{\partial l_{kd}}
+=
+\frac{N_k}{l_{kd}}
+-
+\frac{S_{kd}}{l_{kd}^3}.
+}
+\]
+
+Esta es la expresión implementada en el código. El primer término empuja a $l_{kd}$ hacia valores mayores (mayor varianza), mientras que el segundo término lo ajusta según la dispersión real de los datos asignados a la componente $k$ en la dimensión $d$.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\end{document}
 
 
 
