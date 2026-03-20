@@ -18,7 +18,7 @@ All pixel-level operations are fully vectorised — zero
 ``for`` loops over data points.
 """
 
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 import numpy as np
 
