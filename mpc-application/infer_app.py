@@ -179,25 +179,6 @@ def main() -> int:
             if args.iterations > 0:
                 inference.clear_prior()
 
-            key = visualizer.show(frame, prob_map)
-
-            # --- Dynamic parameter control (FR-15) ---
-            if key == ord("+") or key == ord("="):
-                args.iterations += 1
-            elif key == ord("-") or key == ord("_"):
-                args.iterations = max(0, args.iterations - 1)
-            elif key == ord("]"):
-                args.sigma += 0.1
-                refiner.sigma = args.sigma
-                refiner._build_kernel()
-            elif key == ord("["):
-                args.sigma = max(0.1, args.sigma - 0.1)
-                refiner.sigma = args.sigma
-                refiner._build_kernel()
-            elif key == ord("q") or key == 27:
-                break
-            # -----------------------------------------
-
             if args.fps_limit > 0:
                 elapsed = time.perf_counter() - loop_start
                 sleep_time = frame_time - elapsed
@@ -208,8 +189,10 @@ def main() -> int:
             fps_window.append(current_fps)
             if len(fps_window) > 30:
                 fps_window.pop(0)
-
-            avg_fps = sum(fps_window) / len(fps_window) if fps_window else 0
+            avg_fps = (
+                sum(fps_window) / len(fps_window)
+                if fps_window else 0
+            )
 
             display_frame = frame.copy()
             cv2.putText(
@@ -239,7 +222,25 @@ def main() -> int:
                 (0, 255, 0),
                 2,
             )
-            cv2.imshow("Camera", display_frame)
+
+            key = visualizer.show(display_frame, prob_map)
+
+            # --- Dynamic parameter control (FR-15) ---
+            if key == ord("+") or key == ord("="):
+                args.iterations += 1
+            elif key == ord("-") or key == ord("_"):
+                args.iterations = max(0, args.iterations - 1)
+            elif key == ord("]"):
+                args.sigma += 0.1
+                refiner.sigma = args.sigma
+                refiner._build_kernel()
+            elif key == ord("["):
+                args.sigma = max(0.1, args.sigma - 0.1)
+                refiner.sigma = args.sigma
+                refiner._build_kernel()
+            elif key == ord("q") or key == 27:
+                break
+            # -----------------------------------------
 
     except KeyboardInterrupt:
         print("\nInterrupted by user")
