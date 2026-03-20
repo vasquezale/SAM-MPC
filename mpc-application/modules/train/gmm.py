@@ -83,6 +83,7 @@ class GMMModel:
         """
         self._init_params(data, seed)
         history: List[float] = []
+        violations = 0
 
         for _ in range(n_iter):
             cost, g_mu, g_l, g_alpha = compute_gradient(
@@ -98,6 +99,25 @@ class GMMModel:
             # Clamp l_diag to stay positive
             self.l_diag = np.maximum(
                 self.l_diag, 1e-6
+            )
+
+            # NFR-3: monitor minimum pairwise mean separation
+            if delta_min > 0 and self.k > 1:
+                diffs = (
+                    self.mu[:, np.newaxis, :]
+                    - self.mu[np.newaxis, :, :]
+                )  # (K, K, D)
+                dist_sq = np.sum(diffs ** 2, axis=2)
+                np.fill_diagonal(dist_sq, np.inf)
+                min_sep = float(np.sqrt(np.min(dist_sq)))
+                if min_sep < delta_min:
+                    violations += 1
+
+        if violations:
+            print(
+                f"  [NFR-3] Warning: separacion minima < "
+                f"delta_min={delta_min:.4f} en "
+                f"{violations}/{n_iter} iteraciones."
             )
 
         return history

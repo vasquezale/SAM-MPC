@@ -93,6 +93,11 @@ def parse_args() -> argparse.Namespace:
         default="models/training_diagnostic.png",
         help="Path to save training cost history plot.",
     )
+    parser.add_argument(
+        "--delta-min", dest="delta_min",
+        type=float, default=0.1,
+        help="NFR-3: min pairwise mean separation (default: 0.1)",
+    )
     return parser.parse_args()
 
 # Pipeline del modulo train
@@ -226,11 +231,13 @@ def _train_gmm(
         pix_obj, lambda_reg=args.lambda_reg,
         lr=args.lr, n_iter=args.n_iter,
         seed=args.seed, use_autograd=False,
+        delta_min=args.delta_min,
     )
     h_bg = m_bg.fit(
         pix_bg, lambda_reg=args.lambda_reg,
         lr=args.lr, n_iter=args.n_iter,
         seed=args.seed + 1, use_autograd=False,
+        delta_min=args.delta_min,
     )
     t_train = time.perf_counter() - t_0
 
