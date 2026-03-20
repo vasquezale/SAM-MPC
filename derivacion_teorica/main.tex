@@ -1,5 +1,6 @@
 \documentclass{article}
 \usepackage{graphicx} % Required for inserting images
+\usepackage{amsmath,amssymb}
 
 \title{Aprendizaje Automatico \\[1ex] \large Tarea 1 - Derivacion Teorica}
 
@@ -189,19 +190,19 @@ Procedemos a normalizar cada vector para obtener una base ortonormal:
 
 \[
 \mathbf{u}_1=\frac{1}{\sqrt{2}}[1,-1,0,0,0]^T,\qquad
-=\frac{1}{\sqrt{6}}[1,1,-2,0,0]^T,\qquad
+\mathbf{u}_2=\frac{1}{\sqrt{6}}[1,1,-2,0,0]^T,\qquad
 \mathbf{u}_3=[0,0,0,1,0]^T.
 \]
 
-La matriz de proyección se construye entonces como 
-$$
+La matriz de proyección se construye entonces como
+\[
 \mathbf{A}=
-\begin{bmatrix}[
-\mathbf{u}_1^T \\
-\mathbf{u}_2^T \\
-\mathbf{u}_3^T]
+\begin{bmatrix}
+\mathbf{u}_1^\top \\
+\mathbf{u}_2^\top \\
+\mathbf{u}_3^\top
 \end{bmatrix}.
-$$
+\]
 
 Finalmente, se verifica que
 \[
@@ -210,7 +211,6 @@ Finalmente, se verifica que
 pues cada fila de \(\mathbf{A}\) es ortogonal tanto a \(\mathbf{v}_b\) como a \(\mathbf{v}_y\). 
 
 En consecuencia, se ha construido una base ortonormal del subespacio válido y la matriz \(\mathbf{A}\) cumple las condiciones requeridas para la proyección.
-```
 
 
 
