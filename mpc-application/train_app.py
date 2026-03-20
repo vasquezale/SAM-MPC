@@ -78,6 +78,16 @@ def parse_args() -> argparse.Namespace:
         help="Skip projection A (use z in R^5)",
     )
     parser.add_argument(
+        "--bins-color", dest="bins_color",
+        type=int, default=32,
+        help="Histogram bins per color channel R,G,B (default: 32)",
+    )
+    parser.add_argument(
+        "--bins-spatial", dest="bins_spatial",
+        type=int, default=3,
+        help="Histogram bins per spatial coord x,y (default: 3)",
+    )
+    parser.add_argument(
         "--plot-history",
         type=str,
         default="models/training_diagnostic.png",
@@ -264,9 +274,19 @@ def _train_histogram(
     mat_a: np.ndarray,
 ) -> None:
     """Train and save histogram models."""
-    print("Training histograms...")
-    m_obj = HistogramModel()
-    m_bg = HistogramModel()
+    print(
+        f"Training histograms "
+        f"(bins_color={args.bins_color}, "
+        f"bins_spatial={args.bins_spatial})..."
+    )
+    m_obj = HistogramModel(
+        bins_color=args.bins_color,
+        bins_spatial=args.bins_spatial,
+    )
+    m_bg = HistogramModel(
+        bins_color=args.bins_color,
+        bins_spatial=args.bins_spatial,
+    )
 
     t_0 = time.perf_counter()
     m_obj.fit(pix_obj)

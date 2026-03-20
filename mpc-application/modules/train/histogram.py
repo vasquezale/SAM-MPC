@@ -18,22 +18,31 @@ from typing import Dict, Tuple
 import numpy as np
 
 
-# Bin counts per dimension — required by contract
-_BINS_RGB = 32
-_BINS_XY = 3
-
-
 class HistogramModel:
     """Independent marginal histogram density estimator.
 
     Attributes:
+        bins_color: Number of bins for R, G, B dimensions.
+        bins_spatial: Number of bins for x, y dimensions.
         histograms: Dict mapping dimension names to
             normalised bin counts.
         edges: Dict mapping dimension names to bin edge
             arrays.
     """
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        bins_color: int = 32,
+        bins_spatial: int = 3,
+    ) -> None:
+        """Initialize histogram model.
+
+        Args:
+            bins_color: Bins for each color channel (R, G, B).
+            bins_spatial: Bins for each spatial coord (x, y).
+        """
+        self.bins_color = bins_color
+        self.bins_spatial = bins_spatial
         self.histograms: Dict[str, np.ndarray] = {}
         self.edges: Dict[str, np.ndarray] = {}
         self._fitted = False
@@ -47,7 +56,9 @@ class HistogramModel:
                 Values are expected in [0, 1].
         """
         dim = data.shape[1]
-        names, bins = _dim_config(dim)
+        names, bins = _dim_config(
+            dim, self.bins_color, self.bins_spatial
+        )
 
         for i, (name, n_bins) in enumerate(
             zip(names, bins)
@@ -156,11 +167,15 @@ class HistogramModel:
 
 def _dim_config(
     dim: int,
+    bins_color: int = 32,
+    bins_spatial: int = 3,
 ) -> Tuple[Tuple[str, ...], Tuple[int, ...]]:
     """Return dimension names and bin counts.
 
     Args:
         dim: Number of feature dimensions (3 or 5).
+        bins_color: Bins per color channel.
+        bins_spatial: Bins per spatial coordinate.
 
     Returns:
         Tuple of (names, bins) matching the dimension count.
@@ -171,13 +186,13 @@ def _dim_config(
     if dim == 5:
         return (
             ("R", "G", "B", "x", "y"),
-            (_BINS_RGB, _BINS_RGB, _BINS_RGB,
-             _BINS_XY, _BINS_XY),
+            (bins_color, bins_color, bins_color,
+             bins_spatial, bins_spatial),
         )
     if dim == 3:
         return (
             ("R", "G", "B"),
-            (_BINS_RGB, _BINS_RGB, _BINS_RGB),
+            (bins_color, bins_color, bins_color),
         )
     raise ValueError(
         f"Expected dim 3 or 5, got {dim}"

@@ -189,20 +189,42 @@ def _validate_histogram_params(model: dict) -> None:
             f"got {type(group).__name__}"
         )
 
-        expected = {
-            "hist_R": (32,),
-            "hist_G": (32,),
-            "hist_B": (32,),
-            "hist_x": (3,),
-            "hist_y": (3,),
-            "edges_RGB": (33,),
-            "edges_xy": (4,),
-        }
-        for key, shape in expected.items():
+        for key in (
+            "hist_R", "hist_G", "hist_B",
+            "hist_x", "hist_y",
+            "edges_RGB", "edges_xy",
+        ):
             assert key in group, (
                 f"'{label}' missing key '{key}'"
             )
-            assert group[key].shape == shape, (
-                f"'{label}.{key}' expected shape "
-                f"{shape}, got {group[key].shape}"
+
+        # Structural consistency: all color bins equal,
+        # all spatial bins equal, edges = bins + 1.
+        n_rgb = group["hist_R"].shape[0]
+        assert n_rgb > 0, (
+            f"'{label}.hist_R' must have at least 1 bin"
+        )
+        for ch in ("hist_G", "hist_B"):
+            assert group[ch].shape == (n_rgb,), (
+                f"'{label}.{ch}' shape {group[ch].shape} "
+                f"must match hist_R shape ({n_rgb},)"
             )
+        assert group["edges_RGB"].shape == (n_rgb + 1,), (
+            f"'{label}.edges_RGB' shape "
+            f"{group['edges_RGB'].shape} must be "
+            f"({n_rgb + 1},)"
+        )
+
+        n_xy = group["hist_x"].shape[0]
+        assert n_xy > 0, (
+            f"'{label}.hist_x' must have at least 1 bin"
+        )
+        assert group["hist_y"].shape == (n_xy,), (
+            f"'{label}.hist_y' shape {group['hist_y'].shape} "
+            f"must match hist_x shape ({n_xy},)"
+        )
+        assert group["edges_xy"].shape == (n_xy + 1,), (
+            f"'{label}.edges_xy' shape "
+            f"{group['edges_xy'].shape} must be "
+            f"({n_xy + 1},)"
+        )
