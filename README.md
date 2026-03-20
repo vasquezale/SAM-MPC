@@ -1,131 +1,179 @@
-[![Open in Visual Studio Code](https://classroom.github.com/assets/open-in-vscode-2e0aaae1b6195c2367325f4f02e2d04e9abb55f0b24a779b69b11b9e10269abc.svg)](https://classroom.github.com/online_ide?assignment_repo_id=22956228&assignment_repo_type=AssignmentRepo)
-# Mapas de Probabilidad de Color
+# 🎬 SAM Film Noir — Estación de Trabajo MPC
 
-Este directorio contiene un ejemplo que usa PyTorch, NumPy y OpenCV
-para crear mapas de probabilidad de color. El flujo de trabajo
-completo permite capturar imágenes, entrenar histogramas de color
-basados en máscaras de segmentación, visualizar dichos histogramas y
-aplicar los mapas de probabilidad resultantes para inferir qué píxeles
-corresponden al objeto de interés.
+Este repositorio contiene un ecosistema modular avanzado para la creación de datasets de segmentación y el entrenamiento de **Mapas de Probabilidad de Color (MPC)**. La aplicación integra el modelo **Segment Anything (SAM)** de Meta con una interfaz cinematográfica.
 
-## Requisitos y Preparación del Entorno
+##  Flujo de Trabajo (End-to-End)
 
-En `micromamba` (o `conda`), puede preparar el entorno de la
-siguiente manera:
+1.  **Captura Inteligente (`capture_app.py`)**: Captura imágenes desde la webcam o cárgalas desde el disco. Genera máscaras de alta precisión usando prompts de IA (SAM).
+2.  **Curación de Datos**: La app genera automáticamente máscaras de 3 valores (**0: Fondo, 255: Objeto, 128: Borde/Ignorar**) usando operadores morfológicos.
+3.  **Entrenamiento (`train_app.py`)**: Procesa el dataset para entrenar modelos de **GMM (Gaussian Mixture Models)** e Histogramas, con proyección de color opcional (matriz A). Genera una **curva de aprendizaje** para diagnosticar la convergencia del costo.
+4.  **Inferencia en Tiempo Real (`infer_app.py`)**: Aplica el modelo entrenado sobre el flujo de la cámara para segmentar el objeto en tiempo real.
+5.  **Visualización GMM (`view_app.py`)**: Herramienta interactiva para visualizar las distribuciones GMM en el espacio de color (3D o marginales 2D con rango 3-sigma).
+6.  **Generación de Resultados (`scripts/generate_results.py`)**: Automatiza la creación de gráficas y tablas para el informe final (`RESULTS.md`).
 
+## 📁 Arquitectura Modular (`mpc-application/`)
+
+El proyecto ha sido refactorizado siguiendo principios **SOLID** y una arquitectura de servicios:
+
+*   **`capture_app.py`, `train_app.py`, `infer_app.py`, `view_app.py`**: Puntos de entrada de las aplicaciones principales.
+*   **`modules/capture/`**: Interfaz de anotación (ImageCanvas) y servicio de inferencia SAM.
+*   **`modules/train/`**: Implementación matemática de GMM (gradiente descendente), Histogramas y serialización atómica de modelos.
+*   **`modules/infer/`**: Motores de inferencia optimizados para segmentación en tiempo real.
+*   **`modules/view/`**: Lógica de visualización científica para modelos probabilísticos.
+*   **`shared/`**: Contratos de datos (validación estricta), funciones de proyección y utilidades comunes.
+*   **`tests/`**: Suite completa de **94 pruebas automatizadas** que garantizan la integridad matemática y funcional. Incluye benchmarks de rendimiento con `pytest-benchmark`.
+
+## 🛠️ Instalación y Configuración
+
+### 1. Preparar el Entorno
+Utilizamos **`uv`** para una gestión de dependencias ultra-rápida y entornos virtuales aislados:
 ```bash
-micromamba create -n cpm python=3.12
-micromamba activate cpm
-
+cd mpc-application
+chmod +x setup_env_uv.sh
+./setup_env_uv.sh
 ```
 
-Luego, visite [pytorch.org](https://pytorch.org/) y seleccione la configuración que más convenga. Por ejemplo, si tiene aceleración por GPU con CUDA:
-
+### 2. Descargar Modelos SAM
+Obtén los checkpoints oficiales de Meta (por defecto descarga `vit_b` para mayor velocidad):
 ```bash
-pip3 install torch torchvision torchaudio --index-url [https://download.pytorch.org/whl/cu126](https://download.pytorch.org/whl/cu126)
-
+./download_sam.sh
 ```
 
-Y si usa solo CPU:
+##  Guía de Uso Rápido
 
+### Lanzar Captura
 ```bash
-pip3 install torch torchvision torchaudio --index-url [https://download.pytorch.org/whl/cpu](https://download.pytorch.org/whl/cpu)
-
+uv run capture_app.py --model models/sam_vit_b_01ec64.pth
 ```
 
-Además, para usar la cámara y mostrar las imágenes, instalamos OpenCV:
-
+### Entrenar Modelo GMM
 ```bash
-micromamba install opencv
+# Entrenamiento estándar (Proyecta R^5 -> R^3 usando matriz A)
+uv run train_app.py --type gmm --k 4 --lambda 0.01
 
+# Entrenamiento en alta dimensión (Usa R,G,B,x,y directamente)
+uv run train_app.py --type gmm --k 6 --no-project
 ```
+
+### Ejecutar Inferencia con Refinamiento
+```bash
+# Inferencia con Refinamiento Bayesiano para suavizar la máscara
+uv run infer_app.py --model models/model.npz --iterations 5 --sigma 1.0
+```
+
+### Visualización Científica (Avanzado)
+Herramienta para inspeccionar las distribuciones aprendidas en el espacio de color y posición:
+```bash
+# Inspección total: Genera una cuadrícula con todos los pares de dimensiones (RGBxy)
+uv run view_app.py --model models/model.npz --all-pairs
+
+# Análisis de Color 3D: Proyección interactiva en cubo RGB
+uv run view_app.py --model models/model.npz --dims R G B
+
+# Comparativa: Visualizar la distribución del Fondo (Background)
+uv run view_app.py --model models/model.npz --class background --all-pairs
+
+# Modo No-Interactivo: Guardar diagnóstico para el reporte
+uv run view_app.py --model models/model.npz --all-pairs --save diagnostic_plot.png
+```
+
+### Generar Reporte de Tarea
+```bash
+uv run scripts/generate_results.py
+```
+
+## 📖 Referencia de CLI
+
+A continuación se detallan todas las opciones disponibles para cada aplicación. Haz clic en cada sección para expandirla.
+
+<details>
+<summary><b>capture_app.py</b> — Anotación asistida por SAM</summary>
+
+```text
+usage: capture_app.py [-h] --model MODEL [--data DATA] [--border BORDER]
+
+options:
+  -h, --help       show this help message and exit
+  --model MODEL    Ruta al checkpoint .pth de SAM
+  --data DATA      Directorio raiz de datos
+  --border BORDER  Ancho del borde morfologico (px)
+```
+</details>
+
+<details>
+<summary><b>train_app.py</b> — Entrenamiento de modelos GMM e Histograma</summary>
+
+```text
+usage: train_app.py [-h] [--data DATA] [--model MODEL]
+                    [--type {gmm,histogram}] [--k K] [--lambda LAMBDA_REG]
+                    [--lr LR] [--iter N_ITER] [--seed SEED] [--no-project]
+                    [--plot-history PLOT_HISTORY]
+
+options:
+  -h, --help            show this help message and exit
+  --data DATA           Root data directory (default: ./data)
+  --model MODEL         Output model path
+  --type {gmm,histogram}
+                        Model type (default: gmm)
+  --k K                 GMM components (default: 4)
+  --lambda LAMBDA_REG   Regularisation weight (default: 0.01)
+  --lr LR               Learning rate (default: 0.001)
+  --iter N_ITER         GD iterations (default: 100)
+  --seed SEED           Random seed (default: 42)
+  --no-project          Skip projection A (use z in R^5)
+  --plot-history PLOT_HISTORY
+                        Path to save training cost history plot.
+```
+</details>
+
+<details>
+<summary><b>infer_app.py</b> — Inferencia en tiempo real</summary>
+
+```text
+usage: infer_app.py [-h] --model MODEL [--camera CAMERA] [--no-project]
+                    [--iterations ITERATIONS] [--kernel-size KERNEL_SIZE]
+                    [--sigma SIGMA] [--fps-limit FPS_LIMIT] [--width WIDTH]
+                    [--height HEIGHT]
+
+options:
+  -h, --help            show this help message and exit
+  --model MODEL         Path to trained model (.npz)
+  --camera CAMERA       Camera device index (default: 0)
+  --no-project          Disable projection matrix (use 5D features)
+  --iterations ITERATIONS
+                        Bayesian refinement iterations (default: 0)
+  --kernel-size KERNEL_SIZE
+                        Gaussian kernel size for refinement (default: 5)
+  --sigma SIGMA         Gaussian sigma for refinement (default: 1.0)
+  --fps-limit FPS_LIMIT
+                        Limit FPS (0 = no limit, default: 0)
+  --width WIDTH         Camera frame width (default: 640)
+  --height HEIGHT       Camera frame height (default: 480)
+```
+</details>
+
+<details>
+<summary><b>view_app.py</b> — Visualización de distribuciones</summary>
+
+```text
+usage: view_app.py [-h] --model MODEL [--type {gmm,histogram,auto}]
+                   [--class {object,background,bg}] [--dims DIMS [DIMS ...]]
+                   [--all-pairs] [--save SAVE] [--interactive]
+
+options:
+  -h, --help            show this help message and exit
+  --model MODEL         Path to trained model (.npz)
+  --type {gmm,histogram,auto}
+                        Model type (auto-detect if not specified)
+  --class {object,background,bg}
+                        Which class to visualize
+  --dims DIMS [DIMS ...]
+                        Dimensions to visualize (e.g., R G B)
+  --all-pairs           Show all 2D dimension pairs
+  --save SAVE           Save figure to file
+  --interactive         Show interactive plot (default: True)
+```
+</details>
 
 ---
-
-## Flujo de Uso
-
-El sistema consta de cuatro programas principales diseñados para
-usarse en orden:
-
-### 1. Captura (`capture.py`)
-
-Utilizado para capturar las imágenes desde la cámara web que serán
-usadas para el entrenamiento. Las imágenes se guardan presionando
-`ESPACIO` o `ENTER`. Para salir, presiona `q` o `x`.
-
-**Uso:**
-
-```bash
-python capture.py [-h] [-i IMAGENAME] [-d IMAGEDIR]
-
-```
-
-* `-i`, `--imagename`: Prefijo del nombre del archivo de imagen (por defecto: `img`).
-* `-d`, `--imagedir`: Directorio donde se guardarán las imágenes (por defecto: `./img`).
-
-### 2. Etiquetado (Manual)
-
-Antes de entrenar, es necesario crear máscaras para las imágenes
-capturadas. Se requiere una máscara de 8 bits (escala de grises) por
-cada imagen, donde:
-
-* **Blanco (cercano a 255):** Píxeles que pertenecen al objeto.
-* **Negro (cercano a 0):** Píxeles que son "no-objeto" (fondo).
-* **Gris (aprox. 128):** Píxeles ambiguos que el algoritmo ignorará.
-
-### 3. Entrenamiento (`train.py`)
-
-Lee las imágenes y sus respectivas máscaras para crear los histogramas
-de color 3D tanto del objeto como del fondo ("no-objeto"),
-guardándolos en un archivo tensorial de PyTorch.
-
-**Uso:**
-
-```bash
-python train.py [-h] [-d IMAGEDIR] [-m MASKDIR] [-i IMAGENAME] [-n MASKNAME] [-t OBJECT_THRESHOLD] [-o NOT_OBJECT_THRESHOLD] [-b BINS] [-f HISTOGRAMS_FILE]
-
-```
-
-* `-d`, `--imagedir`: Directorio de imágenes capturadas (por defecto: `./img`).
-* `-m`, `--maskdir`: Directorio de máscaras (por defecto: `./masks`).
-* `-i`, `--imagename`: Prefijo de la imagen (por defecto: `img`).
-* `-n`, `--maskname`: Prefijo de la máscara (por defecto: `mask`).
-* `-t`, `--object_threshold`: Umbral para considerar un píxel como objeto (por defecto: 229).
-* `-o`, `--not_object_threshold`: Umbral para considerar un píxel como fondo (por defecto: 25).
-* `-b`, `--bins`: Número de subdivisiones (bins) para el histograma 3D (por defecto: 32).
-* `-f`, `--histograms_file`: Archivo de salida (por defecto: `histograms.pt`).
-
-### 4. Visualización (`showhistograms.py`)
-
-Permite visualizar en un gráfico 3D interactivo (usando Matplotlib)
-los histogramas de color generados en el paso de entrenamiento.
-
-**Uso:**
-
-```bash
-python showhistograms.py [-h] [-f HISTOGRAMS] [-t THRESHOLD] [-o] [-n]
-
-```
-
-* `-f`, `--histograms`: Archivo de histogramas a cargar (por defecto: `histograms.pt`).
-* `-t`, `--threshold`: Umbral de visualización como fracción del valor máximo para filtrar ruido (por defecto: `0.1`).
-* `-o`, `--object`: Bandera para mostrar el histograma del objeto.
-* `-n`, `--not_object`: Bandera para mostrar el histograma del "no-objeto" (fondo).
-
-### 5. Inferencia (`cpm.py`)
-
-Utiliza el archivo de histogramas entrenado para inferir qué píxeles
-de una imagen nueva o del flujo de video en vivo corresponden al
-objeto basándose en su probabilidad de color.
-
-**Uso:**
-
-```bash
-python cpm.py [-h] [-f HISTOGRAMS] [-p PRIOR] [images ...]
-
-```
-
-* `-f`, `--histograms`: Archivo de histogramas (por defecto: `histograms.pt`).
-* `-p`, `--prior`: Probabilidad a-priori de que un píxel sea un objeto (por defecto: `0.5`).
-* `images`: (Opcional) Rutas a archivos de imagen específicos. Si no se proveen imágenes, el script iniciará la captura en vivo desde la cámara web.
-
+**Nota Técnica**: El sistema de visualización GMM utiliza un rango dinámico de **3-sigma** para garantizar que las distribuciones sean visibles independientemente de su varianza, y el motor de inferencia ha sido corregido para alinear las coordenadas espaciales con el entrenamiento.

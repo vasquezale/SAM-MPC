@@ -1,0 +1,12 @@
+# Core Dependencies (Multiplatform)
+numpy
+torch
+torchvision
+segment-anything
+opencv-python
+Pillow
+PyQt5
+pytest
+pytest-benchmark
+matplotlib
+scipy
