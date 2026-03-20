@@ -1,6 +1,8 @@
 [MASTER]
 # cv2 y PyQt5 son extensiones C — pylint no puede introspectarlas
 extension-pkg-allow-list=cv2,PyQt5
+# cv2 es una extensión C: sus miembros no son visibles para el análisis estático
+generated-members=cv2.*
 
 [MESSAGES CONTROL]
 # duplicate-code: fórmulas matemáticas compartidas (log_det, logsumexp)
@@ -10,6 +12,8 @@ disable=duplicate-code
 [DESIGN]
 # Funciones matemáticas (gradiente GMM) necesitan más argumentos
 max-args=8
+# gradient_check tiene 6 parámetros posicionales (verificación numérica)
+max-positional-arguments=6
 # Funciones de gradiente y extracción de features necesitan más variables locales
 max-locals=20
 # Motores de inferencia tienen más atributos por diseño

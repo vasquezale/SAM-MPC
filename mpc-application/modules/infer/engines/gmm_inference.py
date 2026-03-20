@@ -4,9 +4,9 @@ Provides real-time inference using trained GMM models.
 """
 
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
-from typing import Optional
 
 
 
@@ -38,7 +38,7 @@ class GMMInference(IInference):
         if not self.model_path.exists():
             raise FileNotFoundError(f"Model not found: {model_path}")
 
-        self.A = projection_matrix
+        self.mat_a = projection_matrix
         self._prior: Optional[np.ndarray] = None
         self._load_models()
 
@@ -55,8 +55,8 @@ class GMMInference(IInference):
         self.model_bg = GMMModel.from_dict(bg_params)
 
         # Update A if present in the model and not provided
-        if self.A is None and "A" in model_dict:
-            self.A = model_dict["A"]
+        if self.mat_a is None and "A" in model_dict:
+            self.mat_a = model_dict["A"]
 
     def _extract_features(self, frame: np.ndarray) -> np.ndarray:
         """Extract features from frame.
@@ -87,8 +87,8 @@ class GMMInference(IInference):
             axis=-1,
         )
 
-        if self.A is not None:
-            features_3d = np.tensordot(features, self.A.T, axes=1)
+        if self.mat_a is not None:
+            features_3d = np.tensordot(features, self.mat_a.T, axes=1)
             return features_3d.reshape(-1, 3)
 
         return features.reshape(-1, 5)

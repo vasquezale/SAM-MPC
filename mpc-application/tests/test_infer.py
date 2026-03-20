@@ -97,8 +97,8 @@ class TestGMMInferenceLoading:
         engine = GMMInference(
             trained_model_path, None,
         )
-        assert engine.A is not None
-        assert engine.A.shape == (3, 5)
+        assert engine.mat_a is not None
+        assert engine.mat_a.shape == (3, 5)
 
 
 # ── feature extraction ────────────────────────────────
@@ -122,7 +122,7 @@ class TestFeatureExtraction:
     ) -> None:
         """Without projection, features are (N, 5)."""
         engine = GMMInference(trained_model_path, None)
-        engine.A = None
+        engine.mat_a = None
         frame = _make_bgr_frame(60, 80)
         features = engine._extract_features(frame)
         assert features.shape == (60 * 80, 5)
