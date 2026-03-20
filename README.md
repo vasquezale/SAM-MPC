@@ -260,5 +260,5 @@ options:
 - **Gradiente analitico (CON-2)**: implementacion vectorizada sin loops sobre datos. Verificado contra diferencias finitas con error maximo < 2.75e-10.
 - **Proyeccion A (NFR-1, NFR-2)**: matriz 3x5 construida via SVD, cumple `A@[1,1,1,0,0]=0` (invarianza a iluminacion) y `A@[0,0,0,0,1]=0` (invarianza a traslacion vertical).
 - **Mascaras tri-valor**: `{0=fondo, 128=borde ignorado, 255=objeto}` generadas con dilatacion/erosion morfologica.
-- **Pylint**: 9.21/10 (requisito CON-6: >= 8.0).
-- **Tests**: 78 pruebas automatizadas (excluye capture por dependencia PyQt5).
+- **Pylint**: 9.31/10 (requisito CON-6: >= 8.0).
+- **Tests**: 98 pruebas automatizadas (excluye capture por dependencia PyQt5).
