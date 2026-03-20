@@ -502,3 +502,39 @@ class TestGradient:
         np.testing.assert_allclose(
             g_alpha, g_num, atol=1e-4,
         )
+
+
+# ── NFR-3 separation monitoring ───────────────────────────────
+
+
+class TestNFR3SeparationMonitoring:
+    """NFR-3: minimum mean separation monitoring in fit()."""
+
+    def test_violation_warning_printed(
+        self, capsys,
+    ) -> None:
+        """Warning printed when delta_min exceeds separation."""
+        rng = np.random.default_rng(42)
+        data = rng.random((100, 3))
+        model = GMMModel(k=3, dim=3)
+        # delta_min=100 is always violated for data in [0,1]
+        model.fit(
+            data, n_iter=5, delta_min=100.0,
+            seed=42,
+        )
+        out = capsys.readouterr().out
+        assert "[NFR-3]" in out
+
+    def test_no_warning_when_disabled(
+        self, capsys,
+    ) -> None:
+        """No warning when delta_min=0 (monitoring off)."""
+        rng = np.random.default_rng(42)
+        data = rng.random((100, 3))
+        model = GMMModel(k=3, dim=3)
+        model.fit(
+            data, n_iter=5, delta_min=0.0,
+            seed=42,
+        )
+        out = capsys.readouterr().out
+        assert "[NFR-3]" not in out

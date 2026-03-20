@@ -258,3 +258,22 @@ class TestBayesianRefiner:
             kernel_size=4, sigma=1.0,
         )
         assert refiner.kernel_size % 2 == 1
+
+    def test_smooth_shape_and_dtype(self) -> None:
+        """smooth() preserves shape and returns float32."""
+        refiner = BayesianRefiner(
+            kernel_size=5, sigma=1.0,
+        )
+        prob = np.random.rand(60, 80).astype(np.float32)
+        result = refiner.smooth(prob)
+        assert result.shape == (60, 80)
+        assert result.dtype == np.float32
+
+    def test_smooth_modifies_values(self) -> None:
+        """smooth() changes pixel values (not identity)."""
+        refiner = BayesianRefiner(
+            kernel_size=5, sigma=1.0,
+        )
+        prob = np.random.rand(60, 80).astype(np.float32)
+        result = refiner.smooth(prob)
+        assert not np.allclose(result, prob)
